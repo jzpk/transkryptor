@@ -10,6 +10,8 @@ ustawień (``RulesStore``).
 from __future__ import annotations
 
 import html
+import logging
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -44,6 +46,7 @@ from transkryptor.notation.rules import (
     SCOPE_WORD,
     USER_PREFIX,
     PhoneticRule,
+    RuleError,
     check_rule,
     dumps_rules,
     localized,
@@ -56,6 +59,8 @@ from transkryptor.notation.suggestions import (
 from transkryptor.ui.messages import show_error
 from transkryptor.ui.rules_store import read_rules_file
 from transkryptor.ui.theme import set_props, tokens
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_CONFIDENCE = 0.3
 
@@ -430,3 +435,21 @@ def preview_html(text: str, suggestions: list[Suggestion]) -> str:
 
 def set_item_muted(item: QListWidgetItem) -> None:
     item.setForeground(QColor(tokens().text_muted))
+
+
+RULE_ERRORS_SHOWN = 8
+
+
+def show_rule_errors(parent: QWidget, path: Path, errors: Sequence[RuleError]) -> None:
+    """ACC-42: komunikat o błędnych regułach z pliku użytkownika (bez - nic)."""
+    if not errors:
+        return
+    logger.warning("User rules file has %d invalid rule(s)", len(errors))
+    lines = [error.message for error in errors[:RULE_ERRORS_SHOWN]]
+    if len(errors) > RULE_ERRORS_SHOWN:
+        lines.append(tr("rules.errors.more", count=len(errors) - RULE_ERRORS_SHOWN))
+    QMessageBox.warning(
+        parent,
+        tr("rules.errors.title"),
+        tr("rules.errors.text", path=str(path)) + "\n\n" + "\n".join(lines),
+    )
