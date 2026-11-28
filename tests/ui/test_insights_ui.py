@@ -1,6 +1,7 @@
 """Okno „Wnioski z poprawek szkicu” i zakładka „Wnioski” korpusu (zgłoszenie #74)."""
 
 import csv
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ from transkryptor.document.project import (
     save_project,
 )
 from transkryptor.notation.rules import PhoneticRule
+from transkryptor.ui import theme
 from transkryptor.ui.insights_controller import InsightsController
 from transkryptor.ui.insights_dialog import InsightsDialog, insights_table
 from transkryptor.ui.main_window import MainWindow
@@ -207,3 +209,20 @@ def test_corpus_tab_sums_projects_and_adds_rules_to_the_profile(
     assert any(r.replacement == "y" for r in window.rules_store.user_rules)
     # Reguła już jest w profilu - propozycja znika.
     assert not tab.checked_rules()
+
+
+def test_corpus_tab_pages_do_not_overlap(window, qapp, qtbot) -> None:
+    """#94: wiersze listy stron mają wysokość ze stylu motywu (odstęp)."""
+    previous_style = qapp.styleSheet()
+    try:
+        theme.apply_theme(qapp, theme.DARK)
+        dialog = window.corpus.open_dialog()
+        dialog.wait()
+        dialog.show()
+        dialog.tabs.setCurrentWidget(dialog.insights)
+        nav = dialog.insights.nav
+        rects = [nav.visualItemRect(nav.item(row)) for row in range(nav.count())]
+        assert all(a.bottom() < b.top() for a, b in pairwise(rects))
+    finally:
+        theme.apply_theme(qapp, theme.LIGHT)
+        qapp.setStyleSheet(previous_style)
