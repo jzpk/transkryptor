@@ -139,6 +139,9 @@ class CorpusInsightsTab(QWidget):
         top.addWidget(self.analyse_button)
         self.nav = QListWidget()
         self.nav.setMaximumWidth(240)
+        # Styl motywu (odstęp pozycji) przed dodaniem pozycji - inaczej Qt
+        # rozmieszcza wiersze według wysokości bez stylu i nachodzą na siebie.
+        self.nav.ensurePolished()
         for key in ("rules", "words", "settings"):
             self.nav.addItem(tr(f"corpus.insights.page.{key}"))
         self.words = WordsPage(project_vocabulary=False)
