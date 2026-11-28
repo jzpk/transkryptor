@@ -10,6 +10,8 @@ projekt, metryczka, ASR, samouczki, dziennik logów). Zakładki z ustawieniami t
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
@@ -45,6 +47,9 @@ from transkryptor.ui.settings_profiles_page import ProfileActions, ProfilesPage
 from transkryptor.ui.settings_project_page import ProjectPage
 from transkryptor.ui.shortcuts_editor import ShortcutsEditor, SnippetsEditor
 from transkryptor.ui.tutorials_page import TutorialsPage
+
+# Krok przed pokazaniem okna, np. wybór zakładki (``SettingsDialog.open_snippets``).
+SettingsStep = Callable[["SettingsDialog"], None]
 
 
 class SettingsDialog(QDialog):
@@ -204,6 +209,10 @@ class SettingsDialog(QDialog):
 
     def open_tutorials(self) -> None:
         self.tabs.setCurrentWidget(self.tutorials_page)
+
+    def open_snippets(self) -> None:
+        """Zakładka wstawek (z menu „Wstawki” na pasku narzędzi, #93)."""
+        self.tabs.setCurrentWidget(self.snippets_editor)
 
     def _on_tutorial_requested(self, key: str) -> None:
         """Zamyka okno jak „OK”; samouczek startuje po zapisie ustawień."""

@@ -16,7 +16,6 @@ walidację ``notation.validate`` z debounce - reguły pozostają w module
 
 from __future__ import annotations
 
-import logging
 from dataclasses import replace
 from pathlib import Path
 
@@ -91,13 +90,14 @@ from transkryptor.ui.review import (
     ask_draft_placement,
     draft_placement_box,
 )
+from transkryptor.ui.rules_editor import show_rule_errors
 from transkryptor.ui.rules_store import RulesStore
 from transkryptor.ui.search_bar import SearchBar
 from transkryptor.ui.search_controller import SearchController
 from transkryptor.ui.series_controller import SeriesController
 from transkryptor.ui.session import SessionController
 from transkryptor.ui.session_views import SessionViews
-from transkryptor.ui.settings_dialog import SettingsDialog
+from transkryptor.ui.settings_dialog import SettingsDialog, SettingsStep
 from transkryptor.ui.settings_store import SettingsStore
 from transkryptor.ui.shortcuts import (
     ADD_COMMENT_ID,
@@ -139,14 +139,11 @@ from transkryptor.ui.waveform import WaveformController
 from transkryptor.ui.work_time import WorkTimeTracker
 from transkryptor.ui.zoom_controller import ZoomController
 
-logger = logging.getLogger(__name__)
-
 STATUS_MESSAGE_MS = 5000
 # Pełna synchronizacja edytora z dokumentem (licznik słów, stan) po przerwie
 # w pisaniu; zapis, eksport i walidacja synchronizują od razu.
 SYNC_DEBOUNCE_MS = 300
 WINDOW_TITLE = "Transkryptor"
-RULE_ERRORS_SHOWN = 8
 
 
 class MainWindow(QMainWindow):
@@ -424,7 +421,10 @@ class MainWindow(QMainWindow):
             self.show_status,
         )
         self.snippets = SnippetController(
-            self, self.editor, self.main_toolbar.snippets_menu, self._on_settings
+            self,
+            self.editor,
+            self.main_toolbar.snippets_menu,
+            lambda: self._on_settings(SettingsDialog.open_snippets),
         )
         self.highlights_menu = HighlightsMenu(
             self.main_toolbar.highlights_menu, (self.phrases, self.parts_of_speech)
@@ -719,8 +719,11 @@ class MainWindow(QMainWindow):
 
     # --- ustawienia i notacja ---------------------------------------------
 
-    def _on_settings(self) -> None:
+    def _on_settings(self, prepare: SettingsStep | None = None) -> None:
+        """Okno ustawień; ``prepare`` może od razu wybrać zakładkę."""
         dialog = self.create_settings_dialog()
+        if prepare is not None:
+            prepare(dialog)
         if dialog.exec() == SettingsDialog.DialogCode.Accepted:
             self.accept_settings_dialog(dialog)
 
@@ -737,10 +740,7 @@ class MainWindow(QMainWindow):
 
     def edit_new_rule(self, rule: PhoneticRule) -> None:
         """Ustawienia na zakładce reguł z regułą zaproponowaną z poprawek."""
-        dialog = self.create_settings_dialog()
-        dialog.open_rules_with(rule)
-        if dialog.exec() == SettingsDialog.DialogCode.Accepted:
-            self.accept_settings_dialog(dialog)
+        self._on_settings(lambda dialog: dialog.open_rules_with(rule))
 
     def accept_settings_dialog(self, dialog: SettingsDialog) -> None:
         """Zapisuje ustawienia i - gdy się zmieniły - reguły użytkownika."""
@@ -757,20 +757,7 @@ class MainWindow(QMainWindow):
 
     def report_rule_errors(self) -> None:
         """ACC-42: błędne reguły z pliku użytkownika - komunikat przy starcie."""
-        errors = self.rules_store.errors
-        if not errors:
-            return
-        logger.warning("User rules file has %d invalid rule(s)", len(errors))
-        lines = [error.message for error in errors[:RULE_ERRORS_SHOWN]]
-        if len(errors) > RULE_ERRORS_SHOWN:
-            lines.append(tr("rules.errors.more", count=len(errors) - RULE_ERRORS_SHOWN))
-        QMessageBox.warning(
-            self,
-            tr("rules.errors.title"),
-            tr("rules.errors.text", path=str(self.rules_store.path))
-            + "\n\n"
-            + "\n".join(lines),
-        )
+        show_rule_errors(self, self.rules_store.path, self.rules_store.errors)
 
     def _apply_settings(self, settings: Settings) -> None:
         """Stosuje ustawienia do komponentów bez restartu (ACC-17)."""

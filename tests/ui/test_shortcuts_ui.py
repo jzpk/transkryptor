@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QTextCharFormat
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from transkryptor.settings import (
     EditorSettings,
@@ -219,6 +219,20 @@ class TestSnippets:
         row = dialog.snippets_editor.add_snippet("uo^n", "Ctrl+1")
         assert row == 1
         assert any("Ctrl+1" in m for m in dialog.shortcut_conflicts())
+
+    def test_manage_snippets_opens_snippets_tab(self, add_window, monkeypatch) -> None:
+        """#93: „Zarządzaj wstawkami” otwiera ustawienia na zakładce wstawek."""
+        window = add_window(MainWindow())
+        shown = []
+
+        def cancel(dialog):
+            shown.append(dialog.tabs.currentWidget() is dialog.snippets_editor)
+            return QDialog.DialogCode.Rejected
+
+        monkeypatch.setattr(SettingsDialog, "exec", cancel)
+        window.main_toolbar.snippets_menu.actions()[-1].trigger()
+        window.settings_action.trigger()
+        assert shown == [True, False]
 
     def test_snippets_are_locked_during_transcription(self, add_window) -> None:
         window = add_window(MainWindow())
