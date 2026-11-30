@@ -26,7 +26,11 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 from transkryptor.asr.models import MODELS, AsrModelInfo
 from transkryptor.asr.results import TranscriptionResult
 from transkryptor.audio.probe import duration_ms
-from transkryptor.corpus.series import project_for, series_recordings
+from transkryptor.corpus.series import (
+    project_for,
+    series_recordings,
+    unreadable_recordings,
+)
 from transkryptor.corpus.series_drafts import PENDING, draft_queue, draft_state
 from transkryptor.document.project import save_project
 from transkryptor.errors import AppError
@@ -97,6 +101,7 @@ class SeriesDrafts(QObject):
         if self._queue is not None or not self._session.maybe_discard_changes():
             return False
         recordings = series_recordings(folder)
+        broken = unreadable_recordings(folder)  # #102: nie trafiają do kolejki
         queue = draft_queue(recordings)
         if not queue.pending:
             self.show_message(tr("series.drafts.title"), tr("series.drafts.nothing"))
@@ -112,7 +117,7 @@ class SeriesDrafts(QObject):
                 len(queue.pending),
                 sum(durations),
                 len(queue.drafted),
-                len(queue.with_text) + len(queue.unreadable),
+                len(queue.with_text) + len(queue.unreadable) + len(broken),
             ),
         )
         if self.run_dialog(dialog) != SeriesDraftsDialog.DialogCode.Accepted:
@@ -123,6 +128,9 @@ class SeriesDrafts(QObject):
             (path.name, tr("series.drafts.skip.has_text")) for path in queue.with_text
         )
         run.skipped.extend((path.name, message) for path, message in queue.unreadable)
+        run.skipped.extend(
+            (path.name, tr("series.drafts.skip.unreadable_audio")) for path in broken
+        )
         self._queue = run
         self._asr.overlay.cancel_requested.connect(self.cancel)
         self._asr.transcription_started()

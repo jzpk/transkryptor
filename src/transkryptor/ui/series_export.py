@@ -35,7 +35,10 @@ from transkryptor.export.series_export import (
 from transkryptor.i18n import tr
 from transkryptor.settings import Settings
 from transkryptor.ui.busy_overlay import BusyOverlay, InputBlocker
-from transkryptor.ui.export_controller import ExportController
+from transkryptor.ui.export_controller import (
+    ExportController,
+    confirm_anonymized_export,
+)
 from transkryptor.ui.file_dialogs import ask_save_path
 from transkryptor.ui.messages import show_error
 from transkryptor.ui.series_export_dialog import SeriesExportDialog
@@ -102,6 +105,8 @@ class SeriesExporter(QObject):
             self._window,
         )
         if self.run_dialog(dialog) != SeriesExportDialog.DialogCode.Accepted:
+            return False
+        if dialog.anonymize and not confirm_anonymized_export(self._window):
             return False
         options = dialog.options()
         self._exports.remember(dialog.exporter, options)

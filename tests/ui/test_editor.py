@@ -89,6 +89,31 @@ class TestMarkers:
         assert editor.toPlainText() == "[...]"
         assert editor.textCursor().position() == 3
 
+    def test_marker_goes_after_selection_and_keeps_it(self, qtbot) -> None:
+        """#95: zaznaczone słowo zostaje, marker trafia tuż za nie."""
+        for marker in (ODDITY_TEXT, DOUBT_TEXT, OMITTED_TEXT, PAUSE_TEXT):
+            editor = TranscriptionEditor()
+            qtbot.addWidget(editor)
+            editor.setPlainText("jo downi")
+            select(editor, 8, 3)  # zaznaczenie od końca też się liczy
+            editor.insert_marker(marker)
+            assert editor.toPlainText() == f"jo downi{marker}"
+            assert editor.textCursor().position() == 8 + len(marker)
+            editor.undo()
+            assert editor.toPlainText() == "jo downi"
+
+    def test_aside_wraps_selection_in_brackets(self, qtbot) -> None:
+        editor = TranscriptionEditor()
+        qtbot.addWidget(editor)
+        editor.setPlainText("jo downi tak")
+        select(editor, 3, 8)
+        editor.insert_marker(ASIDE_TEXT)
+        assert editor.toPlainText() == "jo [downi] tak"
+        assert editor.textCursor().position() == 10
+        assert not editor.textCursor().hasSelection()
+        editor.undo()
+        assert editor.toPlainText() == "jo downi tak"
+
 
 class TestSync:
     """Synchronizacja edytora z modelem dokumentu z fazy 01."""

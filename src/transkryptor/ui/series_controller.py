@@ -21,7 +21,7 @@ serię…”: wszystkie projekty serii jednym zestawem opcji
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt
@@ -41,6 +41,7 @@ from transkryptor.corpus.series import (
     project_for,
     series_position,
     series_recordings,
+    unreadable_recordings,
 )
 from transkryptor.corpus.series_overview import ReadinessOptions
 from transkryptor.errors import AppError
@@ -231,6 +232,7 @@ class SeriesController(QObject):
                 tr("series.import.skipped.title"),
                 tr("series.import.skipped.text", files="\n".join(result.skipped)),
             )
+        self._report_unreadable(result.unreadable)
         self._open_first(list(result.recordings))
 
     def folder_dialog(self) -> bool:
@@ -242,6 +244,7 @@ class SeriesController(QObject):
         if folder is None:
             return False
         recordings = series_recordings(folder)
+        self._report_unreadable([path.name for path in unreadable_recordings(folder)])
         if not recordings:
             QMessageBox.information(
                 self._window,
@@ -362,6 +365,15 @@ class SeriesController(QObject):
         if target.exists():
             return self._session.save_project_as()
         return self._session.write_project(target)
+
+    def _report_unreadable(self, names: Sequence[str]) -> None:
+        """#102: uszkodzone pliki nagrań zgłoszone raz, przy otwarciu serii."""
+        if names:
+            QMessageBox.information(
+                self._window,
+                tr("series.unreadable.title"),
+                tr("series.unreadable.text", files="\n".join(names)),
+            )
 
     def _open_first(self, recordings: list[Path]) -> bool:
         first = first_unfinished(recordings)

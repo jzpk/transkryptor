@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QKeySequence, QTextCursor
 
 from transkryptor.i18n import tr
 from transkryptor.notation.ellipsis import EllipsisStyle, pause_text
@@ -85,3 +85,25 @@ def marker_text(key: str, style: EllipsisStyle) -> str:
 def key_sequence(shortcut: str) -> QKeySequence:
     """Zwraca QKeySequence dla skrótu z definicji markera."""
     return QKeySequence(shortcut)
+
+
+def mark_selection(cursor: QTextCursor, text: str) -> bool:
+    """Wstawia marker przy zaznaczeniu, nie usuwając zaznaczonego tekstu (#95).
+
+    Dopisek ``[...]`` obejmuje zaznaczenie nawiasami, pozostałe markery
+    trafiają tuż za nie. Kursor ląduje za wstawionym tekstem, a całość to
+    jeden krok cofania. Zwraca ``False``, gdy nie ma zaznaczenia.
+    """
+    if not cursor.hasSelection():
+        return False
+    before, after = ("[", "]") if text == ASIDE_TEXT else ("", text)
+    start, end = cursor.selectionStart(), cursor.selectionEnd()
+    cursor.beginEditBlock()
+    cursor.setPosition(end)
+    cursor.insertText(after)
+    cursor.setPosition(start)
+    cursor.insertText(before)
+    cursor.endEditBlock()
+    # Markery mają znaki tylko z BMP, więc długość w UTF-16 = len().
+    cursor.setPosition(end + len(before) + len(after))
+    return True

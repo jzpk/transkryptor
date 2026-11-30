@@ -12,9 +12,15 @@ from transkryptor.document.metadata import (
 )
 
 
-def test_default_fields_mark_informant_data_as_personal() -> None:
+def test_default_fields_mark_personal_data() -> None:
     personal = {field.key for field in DEFAULT_FIELDS if field.personal}
-    assert personal == {"informant", "informant_birth_year", "informant_gender"}
+    assert personal == {
+        "informant",
+        "informant_birth_year",
+        "informant_gender",
+        "researcher",  # #96: imię i nazwisko badacza
+        "notes",  # #96: wolny tekst (np. telefon, adres)
+    }
     assert DEFAULT_FIELDS[0].key == SIGNATURE
 
 
