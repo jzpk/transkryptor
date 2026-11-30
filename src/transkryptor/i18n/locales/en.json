@@ -276,6 +276,7 @@
   "player.error.not_found": "The file “{name}” was not found.",
   "player.error.not_found.hint": "Check the path and choose the file again.",
   "player.error.read": "Could not read the recording: {reason}.",
+  "player.error.unreadable": "No audio can be read from the file “{name}” - it is empty, damaged or not a recording.",
   "player.error.unknown": "unknown error",
   "player.error.read.hint": "Check that the file is not damaged and try again.",
   "asr.error.download": "Could not download the model {model}: {reason}",

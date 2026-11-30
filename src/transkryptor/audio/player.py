@@ -13,6 +13,7 @@ from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
 from transkryptor.audio.formats import SUPPORTED_FORMATS_LABEL, is_audio
+from transkryptor.audio.probe import is_decodable
 from transkryptor.errors import ImportAudioError
 from transkryptor.i18n import tr
 
@@ -151,6 +152,13 @@ class AudioPlayer(QObject):
             raise ImportAudioError(
                 user_message=tr("player.error.not_found", name=candidate.name),
                 retry_hint=tr("player.error.not_found.hint"),
+            )
+        if not is_decodable(candidate):
+            # Bez tego Qt zgłasza błąd dopiero po chwili, gdy nagranie
+            # uchodzi już za wczytane (#97).
+            raise ImportAudioError(
+                user_message=tr("player.error.unreadable", name=candidate.name),
+                retry_hint=tr("player.error.read.hint"),
             )
         self._last_error = None
         self._temporary_loop = None
