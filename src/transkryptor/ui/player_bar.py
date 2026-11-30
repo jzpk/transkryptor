@@ -50,6 +50,7 @@ from transkryptor.ui.shortcuts import (
     action_tooltip,
 )
 from transkryptor.ui.theme import set_props
+from transkryptor.ui.wrap_row import WrapRow
 
 PLAYBACK_RATES: tuple[tuple[str, float], ...] = (
     ("0.5x", 0.5),
@@ -318,25 +319,24 @@ class PlayerBar(QFrame):
 
         rate_caption = QLabel(tr("player.rate"))
         set_props(rate_caption, role="caption")
+        # Tempo i pętla A-B w wąskim oknie przechodzą pod suwak (#99).
         transport = QHBoxLayout()
         transport.setSpacing(12)
         transport.addWidget(self.play_button)
         transport.addWidget(self.position_slider, stretch=1)
         transport.addWidget(self.time_label)
-        transport.addSpacing(4)
-        transport.addWidget(rate_caption)
-        transport.addWidget(self.rate_combo)
-        transport.addSpacing(4)
-        transport.addWidget(self.loop_a_button)
-        transport.addWidget(self.loop_b_button)
-        transport.addWidget(self.loop_button)
-        transport.addWidget(self.loop_label)
+        controls = QHBoxLayout()
+        controls.setSpacing(12)
+        for widget in (rate_caption, self.rate_combo, self.loop_a_button):
+            controls.addWidget(widget)
+        for widget in (self.loop_b_button, self.loop_button, self.loop_label):
+            controls.addWidget(widget)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 14)
         layout.setSpacing(12)
         layout.addLayout(header)
-        layout.addLayout(transport)
+        layout.addWidget(WrapRow(transport, controls, spacing=12))
 
     def _connect_signals(self) -> None:
         self.import_button.clicked.connect(self._on_import_clicked)

@@ -23,7 +23,6 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QCloseEvent
 from PySide6.QtWidgets import (
     QApplication,
-    QLabel,
     QMainWindow,
     QMessageBox,
     QSplitter,
@@ -59,9 +58,9 @@ from transkryptor.ui.fonts import text_font_family
 from transkryptor.ui.highlights_menu import HighlightsMenu
 from transkryptor.ui.layout import (
     author_field,
-    buddy_caption,
     card,
     date_field,
+    editor_header,
     header_row,
     label,
     shrinkable,
@@ -137,6 +136,7 @@ from transkryptor.ui.verification import VerificationController
 from transkryptor.ui.warnings_panel import WarningsCard, WarningsPanel
 from transkryptor.ui.waveform import WaveformController
 from transkryptor.ui.work_time import WorkTimeTracker
+from transkryptor.ui.wrap_row import ElidedLabel
 from transkryptor.ui.zoom_controller import ZoomController
 
 STATUS_MESSAGE_MS = 5000
@@ -470,17 +470,7 @@ class MainWindow(QMainWindow):
     def _build_layout(self) -> None:
         # Nagłówek karty edytora: tytuł oraz metadane trafiające do DOCX.
         self.word_count_label = label("", "badge")
-        header = header_row(
-            (16, 10, 12, 10),
-            label(tr("main.transcription"), "section"),
-            self.word_count_label,
-            None,
-            buddy_caption(tr("main.author"), self.author_edit),
-            self.author_edit,
-            8,
-            buddy_caption(tr("main.date"), self.date_edit),
-            self.date_edit,
-        )
+        header = editor_header(self.word_count_label, self.author_edit, self.date_edit)
         editor_card = card(
             header, self.metadata_form, self.editor, self.search_bar, stretch_index=1
         )
@@ -668,7 +658,7 @@ class MainWindow(QMainWindow):
         status.addPermanentWidget(self.series.button)
         status.addPermanentWidget(self.profiles.switcher)
         status.addPermanentWidget(self.progress.goal_label)
-        self.export_status_label = QLabel()
+        self.export_status_label = ElidedLabel()
         self.export_status_label.setObjectName("export_status_label")
         status.addPermanentWidget(self.export_status_label)
 

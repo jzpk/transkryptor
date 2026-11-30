@@ -18,6 +18,10 @@ from PySide6.QtWidgets import (
 
 from transkryptor.i18n import tr, tr_plural
 from transkryptor.ui.theme import set_props
+from transkryptor.ui.wrap_row import WrapRow
+
+# Najmniejsza szerokość pola autora - dłuższy opis podpowiedzi się ucina.
+AUTHOR_MIN_WIDTH = 160
 
 
 def card(
@@ -57,6 +61,27 @@ def header_row(
     return row
 
 
+def editor_header(
+    word_count: QLabel, author: QLineEdit, date: QDateEdit
+) -> QHBoxLayout:
+    """Nagłówek karty edytora; w wąskim oknie autor i data pod tytułem (#99)."""
+    title = header_row(
+        (0, 0, 0, 0), label(tr("main.transcription"), "section"), word_count, None
+    )
+    fields = header_row(
+        (0, 0, 0, 0),
+        buddy_caption(tr("main.author"), author),
+        author,
+        8,
+        buddy_caption(tr("main.date"), date),
+        date,
+    )
+    row = QHBoxLayout()
+    row.setContentsMargins(16, 10, 12, 10)
+    row.addWidget(WrapRow(title, fields))
+    return row
+
+
 def label(text: str, role: str) -> QLabel:
     widget = QLabel(text)
     set_props(widget, role=role)
@@ -90,7 +115,7 @@ def author_field() -> QLineEdit:
     field = QLineEdit()
     field.setPlaceholderText(tr("main.author.placeholder"))
     field.setClearButtonEnabled(True)
-    field.setMinimumWidth(220)
+    field.setMinimumWidth(AUTHOR_MIN_WIDTH)
     return field
 
 
