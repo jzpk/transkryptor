@@ -13,7 +13,7 @@ from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
 from transkryptor.audio.formats import SUPPORTED_FORMATS_LABEL, is_audio
-from transkryptor.audio.probe import is_decodable
+from transkryptor.audio.probe import is_decodable, truncated_duration_ms
 from transkryptor.errors import ImportAudioError
 from transkryptor.i18n import tr
 
@@ -54,6 +54,9 @@ class AudioPlayer(QObject):
         # z projektu) - Qt by je zignorował, więc czeka na ``LoadedMedia``.
         self._pending_position: int | None = None
         self._source_path: Path | None = None
+        # Długość uciętego pliku, gdy Qt podaje długość oryginału z nagłówka
+        # (#98); None - długość z Qt jest prawdziwa.
+        self._truncated_ms: int | None = None
         self._last_error: ImportAudioError | None = None
         self._loop: tuple[int, int] | None = None
         # Pętla słowa (Ctrl+klik w niepewne słowo): niezależna od pętli A-B,
@@ -89,7 +92,10 @@ class AudioPlayer(QObject):
 
     @property
     def duration_ms(self) -> int:
-        return self._player.duration()
+        duration = self._player.duration()
+        if self._truncated_ms is not None and duration > 0:
+            return min(duration, self._truncated_ms)
+        return duration
 
     @property
     def position_ms(self) -> int:
@@ -167,6 +173,7 @@ class AudioPlayer(QObject):
         self._pending_position = None
         self._end_swap()
         self._set_playback_path(None)
+        self._truncated_ms = truncated_duration_ms(candidate)
         self._player.setSource(QUrl.fromLocalFile(str(candidate.resolve())))
         self._source_path = candidate
 
@@ -272,6 +279,7 @@ class AudioPlayer(QObject):
         # w ``~QObject`` trzyma mutex połączeń Qt i czeka na GIL.
         self._player.setSource(QUrl())
         self._source_path = None
+        self._truncated_ms = None
 
     def _set_playback_path(self, path: Path | None) -> None:
         if path != self._playback_path:
@@ -306,6 +314,8 @@ class AudioPlayer(QObject):
         # Podmiana pliku: chwilowe zero nie jest „brakiem nagrania”.
         if self._swapping and duration_ms <= 0:
             return
+        if self._truncated_ms is not None and duration_ms > 0:
+            duration_ms = min(duration_ms, self._truncated_ms)
         self.duration_changed.emit(duration_ms)
 
     def _on_position_changed(self, position_ms: int) -> None:
