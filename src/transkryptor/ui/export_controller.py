@@ -20,7 +20,11 @@ from PySide6.QtWidgets import QMessageBox, QWidget
 
 from transkryptor.document.anchors import Anchor
 from transkryptor.document.comments import Comment
-from transkryptor.document.metadata import SIGNATURE, MetadataField, export_items
+from transkryptor.document.metadata import (
+    MetadataField,
+    export_items,
+    signature_file_stem,
+)
 from transkryptor.document.model import Document
 from transkryptor.document.parts_of_speech import (
     PartOfSpeech,
@@ -293,7 +297,7 @@ class ExportController(QObject):
         )
 
     def _default_name(self, document: Document, anonymize: bool, suffix: str) -> str:
-        base = document.metadata.get(SIGNATURE, "").strip() or tr(
+        base = signature_file_stem(document.metadata) or tr(
             "export.default_name",
             date=self._date().toString("yyyy-MM-dd"),
         )

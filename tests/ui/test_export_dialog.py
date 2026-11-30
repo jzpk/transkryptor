@@ -200,3 +200,19 @@ def test_docx_export_highlights_chosen_parts_of_speech(
     assert b"<w:shd " not in zipfile.ZipFile(tmp_path / "bez.docx").read(
         "word/document.xml"
     )
+
+
+def test_default_names_from_signature_are_portable(add_window, monkeypatch) -> None:
+    """#101: „/” i „:” z sygnatury nie zmieniają katalogu ani nie psują nazwy."""
+    window = make_window(add_window)
+    window.metadata_form.set_value("signature", "WRO/12:3")
+    offered: list[str] = []
+
+    def fake_save(_parent, _title, start, *_args, **_kwargs):
+        offered.append(Path(start).name)
+        return "", ""
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(fake_save))
+    window.exporter.export_with(exporter_by_key("txt"), ExportOptions(), False)
+    window.session.save_project_as()
+    assert offered == ["WRO_12_3.txt", "WRO_12_3.transkr"]

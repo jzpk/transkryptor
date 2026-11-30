@@ -8,28 +8,13 @@ from typing import Any
 
 from transkryptor.document.project import loads
 from transkryptor.errors import ProjectError
+from transkryptor.fileio import portable_file_name
 from transkryptor.i18n import tr
-
-# Nazwy urządzeń w Windows - pliku o takim rdzeniu nazwy nie da się zapisać.
-RESERVED_NAMES = frozenset(
-    {"CON", "PRN", "AUX", "NUL"}
-    | {f"COM{n}" for n in range(1, 10)}
-    | {f"LPT{n}" for n in range(1, 10)}
-)
 
 
 def safe_name(name: str) -> str:
-    """Sama nazwa pliku, bez katalogów i znaków niedozwolonych w Windows.
-
-    Nazwa urządzenia Windows (``CON``, ``NUL.txt``, ``com1.mp3``...) dostaje
-    przedrostek ``_`` - inaczej zapis kończy się niezrozumiałym błędem.
-    """
-    base = PurePosixPath(name.replace("\\", "/")).name
-    cleaned = "".join("_" if ch in '<>:"|?*' or ord(ch) < 32 else ch for ch in base)
-    cleaned = cleaned.strip(" .")
-    if cleaned.split(".", 1)[0].rstrip(" ").upper() in RESERVED_NAMES:
-        cleaned = f"_{cleaned}"
-    return cleaned
+    """Sama nazwa pliku (bez katalogów) w postaci z ``portable_file_name``."""
+    return portable_file_name(PurePosixPath(name.replace("\\", "/")).name)
 
 
 def checked_name(value: Any) -> str:
@@ -80,7 +65,6 @@ def invalid_pack(path: Path) -> ProjectError:
 
 
 __all__ = [
-    "RESERVED_NAMES",
     "audio_mismatch",
     "check_project_audio",
     "check_unique_names",
