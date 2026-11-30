@@ -6,6 +6,8 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 
+from PySide6.QtWidgets import QLabel
+
 from transkryptor.asr.manager import ModelManager
 from transkryptor.asr.models import model_by_key
 from transkryptor.asr.results import SegmentResult, TranscriptionResult
@@ -102,6 +104,30 @@ def test_queue_resumes_and_skips_manual_text(qtbot, add_window, tmp_path) -> Non
     # Wszystko gotowe - kolejka nie rusza.
     assert not drafts.start(folder)
     assert messages[-1].startswith("Wszystkie nagrania")
+
+
+def test_queue_skips_unreadable_recordings(qtbot, add_window, tmp_path) -> None:
+    """#102: uszkodzony plik nie czeka na szkic, a podsumowanie go wymienia."""
+    window, folder = _window(add_window, tmp_path, ("w1.mp3", "w3.mp3"))
+    (folder / "zepsuty.mp3").write_bytes(bytes(range(256)) * 64)
+    summaries: list[str] = []
+    drafts = window.series.drafts
+
+    def accept(dialog):
+        summaries.append(
+            " ".join(label.text() for label in dialog.findChildren(QLabel))
+        )
+        return dialog.DialogCode.Accepted
+
+    drafts.run_dialog = accept
+    messages: list[str] = []
+    drafts.show_message = lambda _title, text: messages.append(text)
+    assert drafts.start(folder)
+    drafts.wait()
+    assert "czekające na szkic: 2" in summaries[0]
+    assert not (folder / "zepsuty.transkr").exists()
+    assert "zepsuty.mp3" in messages[-1]
+    assert "Errno" not in messages[-1]
 
 
 def test_cancel_keeps_finished_drafts(qtbot, add_window, tmp_path) -> None:

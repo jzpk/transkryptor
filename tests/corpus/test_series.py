@@ -6,6 +6,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from tests.recordings import recording_bytes
 
 from transkryptor.corpus.series import (
     ExtractionCancelled,
@@ -15,6 +16,7 @@ from transkryptor.corpus.series import (
     project_for,
     series_position,
     series_recordings,
+    unreadable_recordings,
 )
 from transkryptor.errors import ProjectError
 
@@ -30,7 +32,7 @@ def _touch(folder: Path, *names: str) -> list[Path]:
     folder.mkdir(parents=True, exist_ok=True)
     paths = [folder / name for name in names]
     for path in paths:
-        path.write_bytes(b"audio")
+        path.write_bytes(recording_bytes())
     return paths
 
 
@@ -53,6 +55,26 @@ class TestOrder:
         assert position.next_recording == third
         last = series_position(third)
         assert last is not None and last.next_recording is None
+
+    def test_unreadable_files_are_not_recordings(self, tmp_path: Path) -> None:
+        """#102: puste, uszkodzone i tekstowe pliki nie liczą się do serii."""
+        first, second, third = _touch(tmp_path, "n1.ogg", "n2.m4a", "n3.wav")
+        (tmp_path / "pusty.mp3").write_bytes(b"")
+        (tmp_path / "tekst.wav").write_text("to nie nagranie", encoding="utf-8")
+        (tmp_path / "zepsuty.mp3").write_bytes(bytes(range(256)) * 64)
+        assert series_recordings(tmp_path) == [first, second, third]
+        assert [p.name for p in unreadable_recordings(tmp_path)] == [
+            "pusty.mp3",
+            "tekst.wav",
+            "zepsuty.mp3",
+        ]
+        position = series_position(third)
+        assert position is not None
+        assert (position.number, position.total) == (3, 3)
+        project_for(first).write_text("{}", encoding="utf-8")
+        project_for(second).write_text("{}", encoding="utf-8")
+        project_for(third).write_text("{}", encoding="utf-8")
+        assert first_unfinished(series_recordings(tmp_path)) == first
 
     def test_single_recording_is_not_a_series(self, tmp_path: Path) -> None:
         (only,) = _touch(tmp_path, "a.mp3")
@@ -78,9 +100,9 @@ class TestExtract:
         archive = _zip(
             tmp_path / "seria.zip",
             {
-                "seria/w2.mp3": b"two",
-                "seria/w10.mp3": b"ten",
-                "seria/inne/w1.wav": b"one",
+                "seria/w2.mp3": recording_bytes(b"two"),
+                "seria/w10.mp3": recording_bytes(b"ten"),
+                "seria/inne/w1.wav": recording_bytes(b"one"),
                 "seria/opis.txt": b"x",
                 "__MACOSX/seria/._w2.mp3": b"junk",
                 "seria/.DS_Store": b"junk",
@@ -89,7 +111,7 @@ class TestExtract:
         folder = tmp_path / "out" / "seria"
         result = extract_series(archive, folder)
         assert [p.name for p in result.recordings] == ["w1.wav", "w2.mp3", "w10.mp3"]
-        assert (folder / "w10.mp3").read_bytes() == b"ten"
+        assert (folder / "w10.mp3").read_bytes() == recording_bytes(b"ten")
         assert result.skipped == ("opis.txt",)
         assert sorted(p.name for p in folder.iterdir()) == [
             "w1.wav",
@@ -97,15 +119,30 @@ class TestExtract:
             "w2.mp3",
         ]
 
+    def test_reports_unreadable_recordings(self, tmp_path: Path) -> None:
+        archive = _zip(
+            tmp_path / "s.zip",
+            {"a.mp3": recording_bytes(), "pusty.mp3": b"", "zly.wav": b"tekst"},
+        )
+        result = extract_series(archive, tmp_path / "s")
+        assert [p.name for p in result.recordings] == ["a.mp3"]
+        assert result.unreadable == ("pusty.mp3", "zly.wav")
+
     def test_same_names_get_numbers(self, tmp_path: Path) -> None:
-        archive = _zip(tmp_path / "s.zip", {"a/x.mp3": b"1", "b/x.mp3": b"22"})
+        archive = _zip(
+            tmp_path / "s.zip",
+            {"a/x.mp3": recording_bytes(b"1"), "b/x.mp3": recording_bytes(b"22")},
+        )
         result = extract_series(archive, tmp_path / "s")
         assert sorted(p.name for p in result.recordings) == ["x (2).mp3", "x.mp3"]
 
     def test_reimport_keeps_existing_recordings_and_projects(
         self, tmp_path: Path
     ) -> None:
-        archive = _zip(tmp_path / "s.zip", {"a.mp3": b"aaa", "b.mp3": b"bbb"})
+        archive = _zip(
+            tmp_path / "s.zip",
+            {"a.mp3": recording_bytes(b"a"), "b.mp3": recording_bytes(b"b")},
+        )
         folder = tmp_path / "s"
         extract_series(archive, folder)
         project_for(folder / "a.mp3").write_text("{}", encoding="utf-8")
@@ -118,10 +155,10 @@ class TestExtract:
         self, tmp_path: Path
     ) -> None:
         folder = tmp_path / "s"
-        _touch(folder, "a.mp3")  # 5 bajtów - inne nagranie
-        archive = _zip(tmp_path / "s.zip", {"a.mp3": b"xyz"})
+        _touch(folder, "a.mp3")  # inny rozmiar - inne nagranie
+        archive = _zip(tmp_path / "s.zip", {"a.mp3": recording_bytes(b"xyz")})
         result = extract_series(archive, folder)
-        assert (folder / "a.mp3").read_bytes() == b"audio"
+        assert (folder / "a.mp3").read_bytes() == recording_bytes()
         assert [p.name for p in result.extracted] == ["a (2).mp3"]
 
     def test_unsafe_names_stay_inside_folder(self, tmp_path: Path) -> None:

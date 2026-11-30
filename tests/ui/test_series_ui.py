@@ -99,6 +99,27 @@ def test_folder_resumes_at_first_unfinished(qtbot, add_window, tmp_path) -> None
     assert _current(window) == "a2.mp3"
 
 
+def test_folder_skips_and_reports_unreadable_files(
+    qtbot, add_window, tmp_path, no_blocking_dialogs
+) -> None:
+    """#102: uszkodzony plik nie jest otwierany ani liczony w serii."""
+    folder = tmp_path / "seria"
+    folder.mkdir()
+    for name in ("a1.mp3", "a2.mp3"):
+        shutil.copy(SAMPLE_MP3, folder / name)
+    # Przed nagraniami w kolejności serii - dawniej otwierane jako pierwsze.
+    (folder / "a0 pusty.mp3").write_bytes(b"")
+    (folder / "a0 zepsuty.mp3").write_bytes(bytes(range(256)) * 64)
+    window = _window(qtbot, add_window, tmp_path / "none.zip", folder)
+    assert window.series.folder_dialog()
+    assert _current(window) == "a1.mp3"
+    reports = [call for call in no_blocking_dialogs if call[0] == "information"]
+    assert len(reports) == 1
+    assert "a0 pusty.mp3" in reports[0][2] and "a0 zepsuty.mp3" in reports[0][2]
+    assert "1" in window.series.button.text() and "2" in window.series.button.text()
+    assert "4" not in window.series.button.text()
+
+
 def test_empty_folder_is_reported(
     qtbot, add_window, tmp_path, no_blocking_dialogs
 ) -> None:

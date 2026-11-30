@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from transkryptor.audio.formats import SUPPORTED_FORMATS_LABEL, is_audio
+from transkryptor.audio.probe import is_decodable
 from transkryptor.document.pack_checks import safe_name
 from transkryptor.document.project import PROJECT_SUFFIX
 from transkryptor.errors import ProjectError
@@ -55,6 +56,8 @@ class SeriesImport:
     # Nowo rozpakowane nagrania (bez tych, które już były w folderze).
     extracted: tuple[Path, ...]
     skipped: tuple[str, ...] = ()
+    # Pliki nagrań w folderze, z których nie da się odczytać dźwięku (#102).
+    unreadable: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -93,8 +96,8 @@ def natural_key(path: Path) -> tuple[tuple[int, int | str], ...]:
     )
 
 
-def series_recordings(folder: Path) -> list[Path]:
-    """Nagrania w folderze (bez podfolderów i plików ukrytych), po kolei."""
+def audio_files(folder: Path) -> list[Path]:
+    """Pliki nagrań w folderze wg rozszerzenia (bez podfolderów i ukrytych)."""
     try:
         entries = list(folder.iterdir())
     except OSError:
@@ -105,6 +108,20 @@ def series_recordings(folder: Path) -> list[Path]:
         if not entry.name.startswith(".") and is_audio(entry) and entry.is_file()
     ]
     return sorted(recordings, key=natural_key)
+
+
+def series_recordings(folder: Path) -> list[Path]:
+    """Nagrania serii po kolei - bez plików, których nie da się odczytać (#102).
+
+    Uszkodzone, puste albo niebędące nagraniem pliki nie liczą się do serii
+    ani do jej licznika; ``unreadable_recordings`` je wymienia.
+    """
+    return [path for path in audio_files(folder) if is_decodable(path)]
+
+
+def unreadable_recordings(folder: Path) -> list[Path]:
+    """Pliki z rozszerzeniem nagrania, z których nie da się odczytać dźwięku."""
+    return [path for path in audio_files(folder) if not is_decodable(path)]
 
 
 def project_for(recording: Path, recordings: Sequence[Path] = ()) -> Path:
@@ -180,6 +197,7 @@ def extract_series(
         tuple(series_recordings(folder)),
         tuple(extracted),
         tuple(skipped),
+        tuple(path.name for path in unreadable_recordings(folder)),
     )
 
 

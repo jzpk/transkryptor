@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from tests.recordings import recording_bytes
+
 from transkryptor.corpus.series import series_recordings
 from transkryptor.corpus.series_drafts import draft_queue
 from transkryptor.document.project import AsrDraft, ProjectState, save_project
@@ -11,7 +13,7 @@ from transkryptor.document.project import AsrDraft, ProjectState, save_project
 
 def test_queue_follows_project_files(tmp_path: Path) -> None:
     for name in ("w1.mp3", "w2.mp3", "w3.mp3", "w4.mp3", "w5.mp3"):
-        (tmp_path / name).write_bytes(b"audio")
+        (tmp_path / name).write_bytes(recording_bytes())
     save_project(ProjectState(asr=AsrDraft(text="szkic")), tmp_path / "w2.transkr")
     save_project(ProjectState(text="ręcznie"), tmp_path / "w3.transkr")
     save_project(ProjectState(metadata={"sygnatura": "W4"}), tmp_path / "w4.transkr")

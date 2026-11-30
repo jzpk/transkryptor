@@ -5,6 +5,8 @@ from __future__ import annotations
 import zipfile
 from pathlib import Path
 
+from tests.recordings import recording_bytes
+
 from transkryptor.corpus.series import series_recordings
 from transkryptor.document.anchors import Anchor
 from transkryptor.document.comments import Comment
@@ -33,7 +35,7 @@ TXT = exporter_by_key("txt")
 def _series(folder: Path) -> list[Path]:
     folder.mkdir(parents=True, exist_ok=True)
     for name in ("w1.mp3", "w2.mp3", "w3.mp3", "w4.mp3", "w5.mp3"):
-        (folder / name).write_bytes(b"audio")
+        (folder / name).write_bytes(recording_bytes())
     save_project(ProjectState(text="gotowy"), folder / "w1.transkr")
     comment = Comment("c", 0, 1, "a", "2026-01-01", "do sprawdzenia")
     save_project(
@@ -103,7 +105,7 @@ def test_timed_format_needs_time_marks(tmp_path: Path) -> None:
     folder = tmp_path / "seria"
     folder.mkdir()
     for name in ("a1.mp3", "a2.mp3"):
-        (folder / name).write_bytes(b"audio")
+        (folder / name).write_bytes(recording_bytes())
     save_project(ProjectState(text="bez czasów"), folder / "a1.transkr")
     timed = ProjectState(text="z czasem", anchors=(Anchor(0, 8, 0, 1000),))
     save_project(timed, folder / "a2.transkr")
