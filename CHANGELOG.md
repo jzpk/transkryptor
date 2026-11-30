@@ -6,6 +6,36 @@ workflow „Wydanie” złoży je w sekcję z numerem wersji i datą, a jej tre�
 trafi do sekcji „Nowości w tej wersji” not wydania. Brak fragmentów blokuje
 wydanie.
 
+## 0.12.2 - 2026-11-30
+
+- **Uszkodzone pliki w serii nagrań:** puste, uszkodzone albo niebędące
+  nagraniami pliki (np. tekst zapisany jako `.wav`) nie liczą się już do
+  serii - licznik w pasku stanu ich pomija, „Otwórz folder nagrań…” ich
+  nie otwiera, a „Przygotuj szkice dla serii…” nie dolicza ich do kolejki
+  ani nie zmyśla ich długości. Program wymienia je raz, przy otwarciu
+  folderu albo imporcie serii z ZIP, a podsumowanie kolejki szkiców
+  podaje je jako pominięte (#102).
+
+- **Zarządzanie wstawkami z menu:** pozycja zarządzania w menu „Wstawki”
+  na pasku narzędzi otwiera okno ustawień od razu na zakładce „Wstawki”,
+  a nie na zakładce „Wygląd” (#93).
+
+- **Lista stron we wnioskach korpusu:** pozycje listy po lewej stronie
+  zakładki „Wnioski” w oknie „Korpus” nie nachodzą już na siebie (#94).
+
+- **Znaczniki przy zaznaczonym tekście:** przyciski i skróty znaczników
+  (Osobliwość, Wątpliwość, Pominięty, Pauza) nie usuwają już zaznaczonego
+  słowa - znacznik trafia tuż za zaznaczenie, a Dopisek obejmuje je
+  nawiasami, np. `[downi]` (#95).
+
+- **Eksport anonimizowany ostrzega, co zostaje w pliku:** przed zapisem
+  program przypomina, że treść transkrypcji nie jest anonimizowana,
+  i wymienia wypełnione pola metryczki, które trafią do pliku. Pola
+  „Badacz” i „Uwagi” są teraz domyślnie oznaczone jako dane osobowe,
+  a eksport anonimizowany pomija też autora transkrypcji. Opcja w oknie
+  eksportu nazywa się „Anonimizuj metryczkę (bez pól z danymi
+  osobowymi)” (#96).
+
 ## 0.12.1 - 2026-11-27
 
 - **Seria nagrań w opisie samouczka:** opis samouczka „Organizacja pracy”
