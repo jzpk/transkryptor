@@ -8,6 +8,8 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from pathlib import Path
+
 import pytest
 
 from transkryptor.audio.formats import SUPPORTED_SUFFIXES
@@ -42,6 +44,18 @@ class TestLoad:
         with qtbot.waitSignal(player.duration_changed, timeout=10000) as blocker:
             pass
         assert blocker.args[0] > 0
+
+    def test_truncated_mp3_reports_its_real_duration(
+        self, player, qtbot, tmp_path
+    ) -> None:
+        """#98: ucięty MP3 nie dostaje długości oryginału z nagłówka (90 s)."""
+        truncated = tmp_path / "truncated.mp3"
+        truncated.write_bytes(Path(SAMPLE_MP3).read_bytes()[:90_000])
+        player.load(truncated)
+        with qtbot.waitSignal(player.duration_changed, timeout=10000) as blocker:
+            pass
+        assert 20_000 < blocker.args[0] < 25_000
+        assert 20_000 < player.duration_ms < 25_000
 
     def test_rejects_unsupported_file(self, player, tmp_path) -> None:
         txt = tmp_path / "notatka.txt"

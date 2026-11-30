@@ -200,3 +200,41 @@ def test_docx_export_highlights_chosen_parts_of_speech(
     assert b"<w:shd " not in zipfile.ZipFile(tmp_path / "bez.docx").read(
         "word/document.xml"
     )
+
+
+def test_default_names_from_signature_are_portable(add_window, monkeypatch) -> None:
+    """#101: „/” i „:” z sygnatury nie zmieniają katalogu ani nie psują nazwy."""
+    window = make_window(add_window)
+    window.metadata_form.set_value("signature", "WRO/12:3")
+    offered: list[str] = []
+
+    def fake_save(_parent, _title, start, *_args, **_kwargs):
+        offered.append(Path(start).name)
+        return "", ""
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(fake_save))
+    window.exporter.export_with(exporter_by_key("txt"), ExportOptions(), False)
+    window.session.save_project_as()
+    assert offered == ["WRO_12_3.txt", "WRO_12_3.transkr"]
+
+
+def test_timed_export_without_times_stops_before_report_and_file(
+    add_window, monkeypatch, no_blocking_dialogs
+) -> None:
+    """#100: bez czasów błąd od razu, z tytułem eksportowanego formatu."""
+    window = make_window(add_window, anchors=False)
+
+    def no_file_dialog(*_args, **_kwargs):
+        raise AssertionError("okno zapisu nie powinno się otworzyć")
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(no_file_dialog))
+    assert not window.exporter.export_with(
+        exporter_by_key("eaf"), ExportOptions(), False
+    )
+
+    kinds = [kind for kind, _title, _text in no_blocking_dialogs]
+    assert "readiness" not in kinds
+    kind, title, text = no_blocking_dialogs[-1]
+    assert kind == "warning"
+    assert "DOCX" not in title and "EAF" in title
+    assert "ten format wymaga czasów" in text

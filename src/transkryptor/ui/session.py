@@ -31,6 +31,7 @@ from transkryptor.document.metadata import (
     MetadataField,
     asr_context_hint,
     normalized,
+    signature_file_stem,
     signature_from_audio,
 )
 from transkryptor.document.model import Document
@@ -349,8 +350,7 @@ class SessionController(QObject):
         """Nazwa pliku projektu; folder wybiera ``SaveLocation``."""
         if self.project_path is not None:
             return self.project_path.name
-        signature = self.document.metadata.get(SIGNATURE, "").strip()
-        if signature:
+        if signature := signature_file_stem(self.document.metadata):
             return f"{signature}{PROJECT_SUFFIX}"
         source = self._player.source_path
         if source is not None:

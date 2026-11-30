@@ -8,6 +8,7 @@ from transkryptor.document.metadata import (
     encode_fields,
     export_items,
     new_custom_field,
+    signature_file_stem,
     signature_from_audio,
 )
 
@@ -77,3 +78,11 @@ def test_hidden_field_values_are_exported_after_visible() -> None:
 def test_signature_hint_from_audio_file_name() -> None:
     assert signature_from_audio("/nagrania/AdK_1954.aac") == "AdK_1954"
     assert signature_from_audio("JaE_1979_przesądy.mp3") == "JaE_1979_przesądy"
+
+
+def test_signature_file_stem_is_a_portable_file_name() -> None:
+    """#101: sygnatura z „/” i „:” daje bezpieczny rdzeń nazwy pliku."""
+    assert signature_file_stem({"signature": " WRO/12:3 "}) == "WRO_12_3"
+    assert signature_file_stem({"signature": "A\\B*C?"}) == "A_B_C_"
+    assert signature_file_stem({"signature": "CON"}) == "_CON"
+    assert signature_file_stem({}) == ""

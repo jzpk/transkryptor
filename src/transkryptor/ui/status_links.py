@@ -15,11 +15,13 @@ from transkryptor.feedback import report_form_url
 from transkryptor.i18n import tr
 from transkryptor.ui import icons
 from transkryptor.ui.changelog_dialog import ChangelogDialog
+from transkryptor.ui.wrap_row import CompactToolButton
 
 
 def status_button(name: str, text: str, tooltip: str, icon: str) -> QToolButton:
     """Płaski przycisk paska stanu z ikoną i tekstem (bez fokusu klawiatury)."""
-    button = QToolButton()
+    # W wąskim oknie sama ikona - pasek stanu nie wymusza szerokości (#99).
+    button = CompactToolButton()
     button.setObjectName(name)
     button.setText(text)
     button.setToolTip(tooltip)

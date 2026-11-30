@@ -20,7 +20,11 @@ from PySide6.QtWidgets import QMessageBox, QWidget
 
 from transkryptor.document.anchors import Anchor
 from transkryptor.document.comments import Comment
-from transkryptor.document.metadata import SIGNATURE, MetadataField, export_items
+from transkryptor.document.metadata import (
+    MetadataField,
+    export_items,
+    signature_file_stem,
+)
 from transkryptor.document.model import Document
 from transkryptor.document.parts_of_speech import (
     PartOfSpeech,
@@ -41,6 +45,7 @@ from transkryptor.export.registry import (
     exporter_by_key,
     run_export,
 )
+from transkryptor.export.timeline import no_times_error
 from transkryptor.i18n import tr
 from transkryptor.settings import ExportSettings
 from transkryptor.ui.export_dialog import ExportDialog
@@ -201,20 +206,19 @@ class ExportController(QObject):
     def _export(
         self, exporter: Exporter, options: ExportOptions, anonymize: bool
     ) -> bool:
+        title = self._title(exporter, anonymize)
+        if exporter.timed and not self.has_times():
+            # Przed raportem gotowości i wyborem pliku - eksport i tak się nie uda.
+            show_error(self._parent, title, no_times_error())
+            return False
         if not self._confirm():
             return False
         document = self._document()
         if anonymize and not self._confirm_anonymized(document):
             return False
-        if exporter.key == DOCX:
-            title = tr("export.dialog.anonymized" if anonymize else "export.dialog")
-            file_filter = tr("export.filter")
-        else:
-            title = tr(
-                "export.dialog.as_anonymized" if anonymize else "export.dialog.as",
-                format=exporter.label,
-            )
-            file_filter = exporter.file_filter
+        file_filter = (
+            tr("export.filter") if exporter.key == DOCX else exporter.file_filter
+        )
         path = self._sources.ask_path(
             self._parent,
             title,
@@ -246,7 +250,7 @@ class ExportController(QObject):
             )
             report = run_export(exporter, export_document, path, options)
         except AppError as error:
-            show_error(self._parent, tr("export.error.title"), error)
+            show_error(self._parent, title, error)
             return False
         self.last_report = report
         if exporter.key == DOCX and not anonymize:
@@ -261,6 +265,16 @@ class ExportController(QObject):
                 + "\n\n".join(report.warnings),
             )
         return True
+
+    @staticmethod
+    def _title(exporter: Exporter, anonymize: bool) -> str:
+        """Tytuł okna zapisu i komunikatów eksportu do danego formatu."""
+        if exporter.key == DOCX:
+            return tr("export.dialog.anonymized" if anonymize else "export.dialog")
+        return tr(
+            "export.dialog.as_anonymized" if anonymize else "export.dialog.as",
+            format=exporter.label,
+        )
 
     def _confirm_anonymized(self, document: Document) -> bool:
         """Ostrzeżenie przed eksportem anonimizowanym z polami, które zostaną."""
@@ -293,7 +307,7 @@ class ExportController(QObject):
         )
 
     def _default_name(self, document: Document, anonymize: bool, suffix: str) -> str:
-        base = document.metadata.get(SIGNATURE, "").strip() or tr(
+        base = signature_file_stem(document.metadata) or tr(
             "export.default_name",
             date=self._date().toString("yyyy-MM-dd"),
         )

@@ -18,6 +18,31 @@ from transkryptor.i18n import tr
 
 _HASH_CHUNK = 1 << 20
 
+# Nazwy urządzeń w Windows - pliku o takim rdzeniu nazwy nie da się zapisać.
+RESERVED_NAMES = frozenset(
+    {"CON", "PRN", "AUX", "NUL"}
+    | {f"COM{n}" for n in range(1, 10)}
+    | {f"LPT{n}" for n in range(1, 10)}
+)
+_FORBIDDEN_NAME_CHARS = frozenset('<>:"|?*/\\')
+
+
+def portable_file_name(text: str) -> str:
+    """Tekst jako nazwa pliku dozwolona w Windows, macOS i Linuksie.
+
+    Separatory katalogów i znaki niedozwolone w Windows zamienia na ``_``
+    (sygnatura ``WRO/12:3`` → ``WRO_12_3``), obcina spacje i kropki z brzegów,
+    a nazwa urządzenia Windows (``CON``, ``NUL.txt``, ``com1.mp3``...) dostaje
+    przedrostek ``_`` - inaczej zapis kończy się niezrozumiałym błędem.
+    """
+    cleaned = "".join(
+        "_" if ch in _FORBIDDEN_NAME_CHARS or ord(ch) < 32 else ch for ch in text
+    )
+    cleaned = cleaned.strip(" .")
+    if cleaned.split(".", 1)[0].rstrip(" ").upper() in RESERVED_NAMES:
+        cleaned = f"_{cleaned}"
+    return cleaned
+
 
 class SizeLimitError(ValueError):
     """Dane są dłuższe niż dozwolony limit (np. strumień z serwera)."""

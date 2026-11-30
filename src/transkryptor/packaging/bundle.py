@@ -12,9 +12,11 @@ wolno zamienić go na onefile.
 
 from __future__ import annotations
 
+from importlib import metadata
 from importlib import util as importlib_util
 from pathlib import Path
 
+from transkryptor.diagnostics import REPORTED_PACKAGES
 from transkryptor.packaging.metadata import (
     APP_SLUG,
     ICON_ICO,
@@ -117,6 +119,32 @@ def package_directory(package: str) -> Path:
     return Path(locations[0])
 
 
+def collect_metadata() -> list[tuple[str, str]]:
+    """Pliki ``METADATA`` pakietów z nagłówka dziennika diagnostycznego.
+
+    PyInstaller nie kopiuje katalogów ``*.dist-info``, więc w artefakcie
+    ``importlib.metadata.version`` nie znajduje wersji i dziennik podaje
+    biblioteki jako „not installed”. Wystarczy sam plik ``METADATA``
+    w katalogu o nazwie oryginalnego ``*.dist-info``.
+    """
+    datas: list[tuple[str, str]] = []
+    for package in REPORTED_PACKAGES:
+        distribution = metadata.distribution(package)
+        entry = next(
+            (
+                file
+                for file in distribution.files or ()
+                if file.name == "METADATA" and file.parent.name.endswith(".dist-info")
+            ),
+            None,
+        )
+        if entry is None:
+            raise FileNotFoundError(f"Brak pliku METADATA pakietu „{package}”.")
+        source = Path(str(distribution.locate_file(entry)))
+        datas.append((str(source), entry.parent.name))
+    return datas
+
+
 def collect_datas() -> list[tuple[str, str]]:
     """Pary ``(ścieżka_źródłowa, katalog_w_artefakcie)`` dla PyInstallera."""
     datas: list[tuple[str, str]] = []
@@ -133,6 +161,7 @@ def collect_datas() -> list[tuple[str, str]]:
     if not changelog.is_file():
         raise FileNotFoundError(f"Brak historii zmian: {changelog}.")
     datas.append((str(changelog), destination))
+    datas.extend(collect_metadata())
     return datas
 
 
@@ -196,6 +225,7 @@ __all__ = [
     "analysis_options",
     "collect_binaries",
     "collect_datas",
+    "collect_metadata",
     "icon_for",
     "package_directory",
 ]

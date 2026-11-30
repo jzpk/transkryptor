@@ -17,6 +17,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from transkryptor.fileio import portable_file_name
 from transkryptor.i18n import all_translations, tr
 
 SIGNATURE = "signature"
@@ -169,6 +170,15 @@ def export_items(
 def signature_from_audio(path: str | Path) -> str:
     """Podpowiedź sygnatury z nazwy nagrania: ``AdK_1954.aac`` → ``AdK_1954``."""
     return Path(path).stem.strip()
+
+
+def signature_file_stem(values: Mapping[str, str]) -> str:
+    """Rdzeń domyślnej nazwy pliku z sygnatury albo ``""``, gdy jej brak.
+
+    Sygnatura bywa zapisana z ``/`` albo ``:`` (``WRO/12:3``) - w nazwie
+    pliku te znaki zmieniłyby katalog albo są niedozwolone w Windows.
+    """
+    return portable_file_name(values.get(SIGNATURE, "").strip())
 
 
 def normalized(values: Mapping[str, str]) -> dict[str, str]:

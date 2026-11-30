@@ -119,6 +119,26 @@ class TestAudioChangeGuard:
         assert window.player.source_path is not None
         assert window.editor.toPlainText() == "niewyeksportowana praca"
 
+    @pytest.mark.parametrize("content", [b"", b"\x00garbage" * 4096])
+    def test_failed_import_leaves_no_recording(
+        self, qtbot, window, monkeypatch, tmp_path, no_blocking_dialogs, content
+    ) -> None:
+        """#97: pusty albo uszkodzony plik nie zostawia stanu wczytanego nagrania."""
+        broken = tmp_path / "empty.mp3"
+        broken.write_bytes(content)
+        window._on_import_audio(str(broken))
+        assert window.player.source_path is None
+        assert not window.document.is_dirty
+        assert not window.windowTitle().endswith("*")
+        assert window.metadata_form.value("signature") == ""
+        kind, _title, text = no_blocking_dialogs[-1]
+        assert kind == "warning" and "empty.mp3" in text
+
+        calls = answer_dialog(monkeypatch, QMessageBox.StandardButton.Cancel)
+        window._on_import_audio(SAMPLE_MP3)
+        assert calls == []
+        assert window.player.source_path == Path(SAMPLE_MP3)
+
     def test_change_cancelled_keeps_old_recording(
         self, qtbot, window, monkeypatch
     ) -> None:

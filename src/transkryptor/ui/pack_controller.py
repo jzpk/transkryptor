@@ -22,7 +22,7 @@ from PySide6.QtCore import QEvent, QObject
 from PySide6.QtGui import QAction, QDropEvent
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
 
-from transkryptor.document.metadata import SIGNATURE
+from transkryptor.document.metadata import signature_file_stem
 from transkryptor.document.pack import (
     PACK_SUFFIX,
     PackManifest,
@@ -149,7 +149,7 @@ class PackController(QObject):
     def _project_name(self) -> str:
         if self._session.project_name:
             return self._session.project_name
-        signature = self._session.document.metadata.get(SIGNATURE, "").strip()
+        signature = signature_file_stem(self._session.document.metadata)
         audio = self._audio_path()
         stem = signature or (
             audio.stem if audio else tr("session.default_project_name")
