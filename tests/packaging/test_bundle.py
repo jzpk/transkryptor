@@ -112,3 +112,18 @@ def test_missing_package_reports_the_build_group() -> None:
     with pytest.raises(FileNotFoundError) as error:
         bundle.package_directory("pakiet_ktorego_nie_ma")
     assert "--group packaging" in str(error.value)
+
+
+def test_reported_package_metadata_is_collected() -> None:
+    """Dziennik w artefakcie podaje wersje bibliotek, a nie „not installed”."""
+    from transkryptor.diagnostics import REPORTED_PACKAGES
+
+    collected = bundle.collect_metadata()
+    assert len(collected) == len(REPORTED_PACKAGES)
+    for source, destination in collected:
+        assert Path(source).name == "METADATA"
+        assert Path(source).is_file()
+        assert destination.endswith(".dist-info")
+        assert Path(source).parent.name == destination
+    datas = bundle.collect_datas()
+    assert all(entry in datas for entry in collected)
