@@ -60,16 +60,21 @@ class _Draft:
     end_ms: int | None
 
 
+def no_times_error() -> ExportError:
+    """Błąd formatu z czasami dla tekstu bez kotwic segmentów i znaczników."""
+    return ExportError(
+        user_message=tr("export.error.no_times"),
+        retry_hint=tr("export.error.no_times.hint"),
+    )
+
+
 def build_units(
     document: ExportDocument, untimed: str, report: ExportReport
 ) -> list[TimedUnit]:
     """Jednostki w kolejności tekstu; brak kotwic → ``ExportError``."""
     anchors = [a for a in document.anchors if a.source in (SEGMENT, MANUAL)]
     if not anchors:
-        raise ExportError(
-            user_message=tr("export.error.no_times"),
-            retry_hint=tr("export.error.no_times.hint"),
-        )
+        raise no_times_error()
     drafts = _drafts(document, anchors)
     points = _known_points(drafts, anchors)
     runs = split_runs(document.text, document.superscript_ranges)

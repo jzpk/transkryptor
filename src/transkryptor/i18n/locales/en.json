@@ -375,7 +375,6 @@
   "export.dialog": "Export to DOCX",
   "export.dialog.anonymized": "Export to DOCX (anonymized)",
   "export.filter": "DOCX documents (*.docx)",
-  "export.error.title": "DOCX export",
   "export.default_name": "transcription-{date}",
   "export.anonymized_suffix": "-anonymized",
   "export.anonymized_check.title": "Anonymized export",
