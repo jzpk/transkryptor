@@ -97,7 +97,11 @@ class ExportDocument:
 
     @property
     def author_line(self) -> str:
-        """Akapit „Autor: … Data: …” (pusty bez autora i daty)."""
+        """Akapit „Autor: … Data: …” (pusty bez autora i daty).
+
+        Obie części zostają także przy pustym autorze (eksport
+        anonimizowany) - import DOCX rozpoznaje akapit tylko w tej postaci.
+        """
         if not (self.author or self.date):
             return ""
         return (
@@ -115,8 +119,9 @@ def build_export_document(
 ) -> ExportDocument:
     """Model wyjścia z dokumentu; ``anonymize`` pomija dane osobowe.
 
-    Przy anonimizacji pomijane są też komentarze - ich autorzy i treść mogą
-    zawierać dane osobowe.
+    Przy anonimizacji pomijane są też autor transkrypcji i komentarze - ich
+    autorzy i treść mogą zawierać dane osobowe. Treść transkrypcji zostaje
+    bez zmian (eksport ostrzega o tym przed zapisem).
     """
     fields = tuple(fields)
     speakers = tuple(
@@ -137,7 +142,7 @@ def build_export_document(
     return ExportDocument(
         text=document.text,
         paragraphs=paragraphs,
-        author=document.author,
+        author="" if anonymize else document.author,
         date=document.date,
         metadata=tuple(export_items(document.metadata, fields, anonymize)),
         speakers=speakers,

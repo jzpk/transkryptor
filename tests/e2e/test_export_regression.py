@@ -17,7 +17,7 @@ from xml.etree import ElementTree
 import pytest
 from docx import Document as DocxDocument
 from PySide6.QtPdf import QPdfDocument
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 from tests.e2e.conftest import DATA_DIR, REPO_ROOT, Golden
 
 from transkryptor.export.options import ExportOptions
@@ -178,6 +178,11 @@ def test_anonymized_docx_matches_golden(
 ) -> None:
     path = tmp_path / "wywiad-anonim.docx"
     save_to(monkeypatch, path)
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes),
+    )
     window.export_anonymized_action.trigger()
     golden("export/wywiad-anonim.docx.txt", docx_summary(path))
     assert window.document.is_dirty is False  # projekt był wyeksportowany w 0.6.0

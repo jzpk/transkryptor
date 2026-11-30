@@ -170,6 +170,11 @@ def test_docx_export_contains_comments(window, tmp_path, monkeypatch) -> None:
     window.exporter.export()
     (comment,) = list(DocxReader(str(target)).comments)
     assert comment.author == "Weryfikator"
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes),
+    )
     window.exporter.export(anonymize=True)
     assert list(DocxReader(str(target)).comments) == []
 

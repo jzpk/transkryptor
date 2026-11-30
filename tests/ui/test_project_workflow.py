@@ -596,21 +596,45 @@ class TestMetadataForm:
         window.editor.setPlainText("tekst")
         window.metadata_form.set_value("signature", "AdK_1954")
         window.metadata_form.set_value("informant", "KA")
+        window.metadata_form.set_value("researcher", "dr Anna Nowak")
+        window.metadata_form.set_value("notes", "tel. 600123456")
         target = tmp_path / "anonim.docx"
         save_dialog(monkeypatch, target)
+        calls = answer_questions(monkeypatch, {"Eksport anonimizowany": Button.Yes})
         window.export_anonymized_action.trigger()
+        assert [title for title, _buttons in calls] == ["Eksport anonimizowany"]
         read = DocxDocument(str(target))
         assert [row.cells[0].text for row in read.tables[0].rows] == ["Sygnatura"]
+        text = "\n".join(p.text for p in read.paragraphs)
+        assert "Nowak" not in text and "600123456" not in text
         # Pełna wersja nie powstała - ostrzeżenie ACC-10 zostaje.
         assert window.document.is_dirty
         assert window.session.has_unsaved_work
+
+    def test_anonymized_export_warns_about_text_and_kept_fields(
+        self, window, tmp_path, monkeypatch, no_blocking_dialogs
+    ) -> None:
+        """#96: anonimizacja nie zmienia tekstu; pola nieosobowe są wymienione."""
+        window.editor.setPlainText("I: Maria Kowalska")
+        window.metadata_form.set_value("place", "Ocieszyn")
+        window.metadata_form.set_value("informant", "KA")
+        target = tmp_path / "anonim.docx"
+        save_dialog(monkeypatch, target)
+        window.export_anonymized_action.trigger()  # domyślna odpowiedź: nie
+        assert not target.exists()
+        ((kind, title, text),) = [c for c in no_blocking_dialogs if c[0] == "question"]
+        assert title == "Eksport anonimizowany"
+        assert "Treść transkrypcji trafi do pliku bez zmian" in text
+        assert "Miejscowość" in text and "Informator" not in text
 
     def test_full_export_after_anonymized_clears_warning(
         self, window, tmp_path, monkeypatch
     ) -> None:
         window.editor.setPlainText("tekst")
         save_dialog(monkeypatch, tmp_path / "anonim.docx")
+        answer_questions(monkeypatch, {"Eksport anonimizowany": Button.Yes})
         window.export_anonymized_action.trigger()
+        assert (tmp_path / "anonim.docx").exists()
         assert window.document.is_dirty
         save_dialog(monkeypatch, tmp_path / "pelny.docx")
         window.exporter.export()

@@ -70,8 +70,10 @@ DEFAULT_FIELDS: tuple[MetadataField, ...] = (
     MetadataField(BIRTH_YEAR, "Rok urodzenia informatora", personal=True),
     MetadataField(GENDER, "Płeć informatora", personal=True),
     MetadataField("recording_date", "Data nagrania"),
-    MetadataField("researcher", "Badacz"),
-    MetadataField("notes", "Uwagi"),
+    # Imię i nazwisko badacza oraz wolny tekst uwag (telefon, adres) to też
+    # dane osobowe (#96).
+    MetadataField("researcher", "Badacz", personal=True),
+    MetadataField("notes", "Uwagi", personal=True),
 )
 DEFAULT_KEYS = frozenset(field.key for field in DEFAULT_FIELDS)
 CUSTOM_KEY_PREFIX = "custom-"

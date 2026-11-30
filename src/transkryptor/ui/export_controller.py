@@ -11,7 +11,7 @@ w oknie dostają w pliku tło w swoim kolorze (zgłoszenie #54).
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QMessageBox, QWidget
 
 from transkryptor.document.anchors import Anchor
 from transkryptor.document.comments import Comment
-from transkryptor.document.metadata import SIGNATURE, MetadataField
+from transkryptor.document.metadata import SIGNATURE, MetadataField, export_items
 from transkryptor.document.model import Document
 from transkryptor.document.parts_of_speech import (
     PartOfSpeech,
@@ -70,6 +70,24 @@ class ExportSources:
     pos_selected: Callable[[], tuple[PartOfSpeech, ...]] = tuple
     pos_tagger: Callable[[], PartOfSpeechTagger | None] = lambda: None
     ask_path: Callable[[QWidget, str, str, str, str], Path | None] = ask_save_path
+
+
+def confirm_anonymized_export(parent: QWidget, kept: Sequence[str] = ()) -> bool:
+    """#96: ostrzeżenie, że anonimizacja nie zmienia treści transkrypcji.
+
+    ``kept`` - etykiety niepustych pól metryczki, które zostaną w pliku.
+    """
+    text = tr("export.anonymized_check.text")
+    if kept:
+        text += "\n\n" + tr("export.anonymized_check.kept", fields=", ".join(kept))
+    answer = QMessageBox.question(
+        parent,
+        tr("export.anonymized_check.title"),
+        text + "\n\n" + tr("export.anonymized_check.question"),
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+        QMessageBox.StandardButton.Cancel,
+    )
+    return answer == QMessageBox.StandardButton.Yes
 
 
 class ExportController(QObject):
@@ -186,6 +204,8 @@ class ExportController(QObject):
         if not self._confirm():
             return False
         document = self._document()
+        if anonymize and not self._confirm_anonymized(document):
+            return False
         if exporter.key == DOCX:
             title = tr("export.dialog.anonymized" if anonymize else "export.dialog")
             file_filter = tr("export.filter")
@@ -241,6 +261,16 @@ class ExportController(QObject):
                 + "\n\n".join(report.warnings),
             )
         return True
+
+    def _confirm_anonymized(self, document: Document) -> bool:
+        """Ostrzeżenie przed eksportem anonimizowanym z polami, które zostaną."""
+        kept = [
+            field.display_label
+            for field, _value in export_items(
+                document.metadata, self._sources.fields(), anonymize=True
+            )
+        ]
+        return confirm_anonymized_export(self._parent, kept)
 
     def highlight(
         self,

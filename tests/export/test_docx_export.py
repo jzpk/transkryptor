@@ -115,6 +115,9 @@ class TestMetadataTable:
         labels = [row.cells[0].text for row in read.tables[0].rows]
         assert labels == ["Sygnatura", "Miejscowość"]
         assert "KA" not in "".join(p.text for p in read.paragraphs)
+        # #96: autor transkrypcji to też dane osobowe; data zostaje.
+        assert read.core_properties.author == ""
+        assert read.paragraphs[0].text == "Autor:     Data: 2026-10-09"
         text = read.paragraphs[1]
         assert text.text == "pamientam"
         assert [r.text for r in text.runs if r.font.superscript] == ["n"]
