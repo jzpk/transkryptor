@@ -45,7 +45,7 @@ from transkryptor.ui.highlights import (
     HighlightLayers,
 )
 from transkryptor.ui.highlights import background as highlight
-from transkryptor.ui.markers import ASIDE_TEXT
+from transkryptor.ui.markers import ASIDE_TEXT, mark_selection
 from transkryptor.ui.positions import PositionMap, utf16_len
 from transkryptor.ui.speaker_gutter import (
     SPEAKER_PROPERTY,
@@ -291,16 +291,16 @@ class TranscriptionEditor(QTextEdit):
         cursor.mergeCharFormat(new_format)
 
     def insert_marker(self, text: str) -> None:
-        """Wstawia marker notacji w miejscu kursora.
+        """Wstawia marker przy zaznaczeniu (bez usuwania go) albo w miejscu kursora.
 
-        Dla dopisku ``[...]`` kursor ląduje między nawiasami, aby można było
-        od razu wpisać treść dopisku.
+        Bez zaznaczenia kursor dopisku ``[...]`` ląduje między nawiasami.
         """
         cursor = self.textCursor()
-        cursor.insertText(text)
-        if text == ASIDE_TEXT:
-            cursor.setPosition(cursor.position() - 2)
-            self.setTextCursor(cursor)
+        if not mark_selection(cursor, text):
+            cursor.insertText(text)
+            if text == ASIDE_TEXT:
+                cursor.setPosition(cursor.position() - 2)
+        self.setTextCursor(cursor)
 
     def insert_formatted(
         self,

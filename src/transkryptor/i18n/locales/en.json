@@ -1201,7 +1201,7 @@
   "tutorial.notation.superscript.title": "Superscript",
   "tutorial.notation.superscript.text": "Select letters and click the button or press <b>{superscript}</b> - the letters become superscript (e.g. nasality). Using it again restores normal text.",
   "tutorial.notation.markers.title": "Markers",
-  "tutorial.notation.markers.text": "Insert markers with one click or a shortcut, e.g. a pause with <b>{pause}</b>. In a narrow window some buttons move to the ☰ menu next to them.",
+  "tutorial.notation.markers.text": "Insert markers with one click or a shortcut, e.g. a pause with <b>{pause}</b>. Selected text is kept: the marker goes right after the selection, and an aside wraps it in brackets. In a narrow window some buttons move to the ☰ menu next to them.",
   "tutorial.notation.snippets.title": "Snippets",
   "tutorial.notation.snippets.text": "Insert frequently used forms from this menu. Add your own snippets and their shortcuts in Settings, on the Snippets tab.",
   "tutorial.notation.warnings.title": "Validator warnings",

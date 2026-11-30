@@ -1201,7 +1201,7 @@
   "tutorial.notation.superscript.title": "Indeks górny",
   "tutorial.notation.superscript.text": "Zaznacz litery i kliknij przycisk albo naciśnij <b>{superscript}</b> - litery trafią do indeksu górnego (np. nosowość). Ponowne użycie przywraca zwykły zapis.",
   "tutorial.notation.markers.title": "Znaczniki",
-  "tutorial.notation.markers.text": "Znaczniki wstawiasz jednym kliknięciem albo skrótem, np. pauzę - <b>{pause}</b>. W wąskim oknie część przycisków chowa się do menu ☰ obok.",
+  "tutorial.notation.markers.text": "Znaczniki wstawiasz jednym kliknięciem albo skrótem, np. pauzę - <b>{pause}</b>. Zaznaczony tekst zostaje: znacznik trafia tuż za zaznaczenie, a dopisek obejmuje je nawiasami. W wąskim oknie część przycisków chowa się do menu ☰ obok.",
   "tutorial.notation.snippets.title": "Wstawki",
   "tutorial.notation.snippets.text": "Często używane formy wstawiasz z tego menu. Własne wstawki i ich skróty dodasz w Ustawieniach, na zakładce Wstawki.",
   "tutorial.notation.warnings.title": "Ostrzeżenia walidatora",
