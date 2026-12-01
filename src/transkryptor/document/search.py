@@ -4,8 +4,9 @@ Czyste funkcje bez Qt (propozycja 20): kompilacja zapytania z opcjami,
 lista trafień oraz parsowanie zamiennika, w którym ``^x`` oznacza znak ``x``
 w indeksie górnym (np. ``be^ndzie``), a ``\\^`` - dosłowny ``^``.
 
-Zamiennik jest zawsze dosłowny, także w trybie wyrażeń regularnych (bez
-odwołań do grup ``\\1``).
+W trybie wyrażeń regularnych zamiennik może odwoływać się do grup wzorca:
+``\\1``-``\\9`` wstawia tekst grupy, a ``\\\\`` - dosłowny ukośnik
+(:meth:`ParsedReplacement.expand`). Poza tym trybem zamiennik jest dosłowny.
 
 Wyszukiwanie działa w wątku UI, a krótki wzorzec z katastrofalnym nawrotem
 (np. ``(a|aa)+$``) potrafi liczyć się w nieskończoność (SEC-03). Dlatego
@@ -18,6 +19,7 @@ i liczby trafień ograniczają koszt reszty interfejsu.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import regex
@@ -42,10 +44,36 @@ class SearchOptions:
 
 @dataclass(frozen=True)
 class ParsedReplacement:
-    """Tekst zamiennika i zakresy indeksu górnego względem jego początku."""
+    """Tekst zamiennika i zakresy indeksu górnego względem jego początku.
+
+    ``groups`` - odwołania do grup wzorca: ``(pozycja w text, numer grupy)``,
+    rosnąco po pozycji; tekst grupy trafia tam przy :meth:`expand`.
+    """
 
     text: str
     superscript_ranges: tuple[tuple[int, int], ...] = ()
+    groups: tuple[tuple[int, int], ...] = ()
+
+    def expand(self, group_text: Callable[[int], str]) -> ParsedReplacement:
+        """Zamiennik z tekstem grup w miejscu odwołań (indeks górny przesunięty)."""
+        if not self.groups:
+            return self
+        inserted = [(position, group_text(number)) for position, number in self.groups]
+
+        def moved(index: int) -> int:
+            return index + sum(len(text) for at, text in inserted if at <= index)
+
+        pieces: list[str] = []
+        last = 0
+        for position, text in inserted:
+            pieces += [self.text[last:position], text]
+            last = position
+        pieces.append(self.text[last:])
+        ranges = tuple((moved(a), moved(b - 1) + 1) for a, b in self.superscript_ranges)
+        return ParsedReplacement("".join(pieces), ranges)
+
+    def max_group(self) -> int:
+        return max((number for _position, number in self.groups), default=0)
 
 
 def compile_query(query: str, options: SearchOptions) -> regex.Pattern[str]:
@@ -98,18 +126,30 @@ def find_all(
     return matches
 
 
-def parse_replacement(template: str) -> ParsedReplacement:
+def parse_replacement(template: str, groups: bool = False) -> ParsedReplacement:
     """Rozbiera zamiennik: ``^x`` → ``x`` w indeksie górnym, ``\\^`` → ``^``.
 
-    Sąsiednie znaki w indeksie górnym (``^n^d``) tworzą jeden zakres.
+    Sąsiednie znaki w indeksie górnym (``^n^d``) tworzą jeden zakres. Z
+    ``groups`` (tryb wyrażeń regularnych) ``\\1``-``\\9`` to odwołania do
+    grup, a ``\\\\`` - dosłowny ukośnik.
     """
     chars: list[str] = []
     ranges: list[tuple[int, int]] = []
+    references: list[tuple[int, int]] = []
     i = 0
     while i < len(template):
         char = template[i]
-        if char == "\\" and template.startswith("^", i + 1):
+        following = template[i + 1 : i + 2]
+        if char == "\\" and following == "^":
             chars.append("^")
+            i += 2
+            continue
+        if groups and char == "\\" and following == "\\":
+            chars.append("\\")
+            i += 2
+            continue
+        if groups and char == "\\" and following in "123456789" and following:
+            references.append((len(chars), int(following)))
             i += 2
             continue
         if char == "^":
@@ -125,7 +165,7 @@ def parse_replacement(template: str) -> ParsedReplacement:
             continue
         chars.append(char)
         i += 1
-    return ParsedReplacement("".join(chars), tuple(ranges))
+    return ParsedReplacement("".join(chars), tuple(ranges), tuple(references))
 
 
 def restrict_to(
@@ -146,3 +186,39 @@ def restrict_to(
         if span_start <= start and end <= span_end:
             result.append((start, end))
     return result
+
+
+def expand_matches(
+    text: str,
+    pattern: regex.Pattern[str],
+    spans: list[tuple[int, int]],
+    replacement: ParsedReplacement,
+) -> list[ParsedReplacement]:
+    """Zamiennik dla każdego trafienia, z tekstem grup tego trafienia.
+
+    Odwołanie do grupy, której wzorzec nie ma - ``SearchError``; grupa bez
+    dopasowania wstawia pusty tekst.
+    """
+    if not replacement.groups:
+        return [replacement] * len(spans)
+    if replacement.max_group() > pattern.groups:
+        raise SearchError(tr("search.error.group", group=replacement.max_group()))
+    result: list[ParsedReplacement] = []
+    for start, _end in spans:
+        try:
+            match = pattern.match(text, start, timeout=SEARCH_TIMEOUT_S)
+        except TimeoutError as error:
+            raise SearchError(
+                tr("search.error.too_slow", limit=f"{SEARCH_TIMEOUT_S:g}")
+            ) from error
+        result.append(replacement.expand(_group_text(match)))
+    return result
+
+
+def _group_text(match: regex.Match[str] | None) -> Callable[[int], str]:
+    """Tekst grupy trafienia; grupa bez dopasowania (albo brak trafienia) - pusty."""
+
+    def text(number: int) -> str:
+        return (match.group(number) or "") if match is not None else ""
+
+    return text
