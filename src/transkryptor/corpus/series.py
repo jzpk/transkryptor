@@ -375,8 +375,15 @@ def _no_recordings(path: Path) -> ProjectError:
 
 
 def _invalid(path: Path, exc: Exception | None = None) -> ProjectError:
-    reason = (exc.strerror if isinstance(exc, OSError) else None) or exc or ""
+    """Archiwum nie do rozpakowania; techniczna przyczyna - w szczegółach."""
+    if isinstance(exc, zipfile.BadZipFile):
+        reason = tr("series.error.not_zip")
+    elif isinstance(exc, OSError) and exc.strerror:
+        reason = exc.strerror  # komunikat systemu w języku systemu
+    else:
+        reason = ""
     return ProjectError(
         user_message=tr("series.error.invalid", name=path.name, reason=reason),
         retry_hint=tr("series.error.invalid.hint"),
+        details=str(exc or ""),
     )

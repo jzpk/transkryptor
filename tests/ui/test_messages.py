@@ -2,7 +2,7 @@
 
 import logging
 
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QMessageBox, QWidget
 
 from transkryptor.errors import ImportAudioError
 from transkryptor.ui.messages import show_error
@@ -28,3 +28,20 @@ def test_show_error_logs_class_and_cause_but_not_message(
     assert record.funcName == "test_show_error_logs_class_and_cause_but_not_message"
     assert record.exc_info is not None
     assert no_blocking_dialogs[-1][0] == "warning"
+
+
+def test_technical_details_are_behind_show_details(qtbot, monkeypatch) -> None:
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    shown: list[tuple[str, str]] = []
+
+    def fake_exec(box):
+        shown.append((box.text(), box.detailedText()))
+        return 0
+
+    monkeypatch.setattr(QMessageBox, "exec", fake_exec)
+    error = ImportAudioError(
+        "Nie udało się odczytać nagrania.", details="Could not open file."
+    )
+    show_error(parent, "Nagranie", error)
+    assert shown == [("Nie udało się odczytać nagrania.", "Could not open file.")]

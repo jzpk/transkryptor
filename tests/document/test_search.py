@@ -143,3 +143,14 @@ class TestCatastrophicPatterns:
 
     def test_lookbehind_sees_text_before_search_position(self) -> None:
         assert spans("xab ab", "ab", whole_words=True) == [(4, 6)]
+
+
+@pytest.mark.parametrize(
+    ("query", "reason"),
+    [("(tak", "brakuje nawiasu zamykającego"), ("*a", "znak powtórzenia")],
+)
+def test_regex_errors_are_translated(query: str, reason: str) -> None:
+    with pytest.raises(SearchError) as exc_info:
+        compile_query(query, SearchOptions(regex=True))
+    assert reason in str(exc_info.value)
+    assert "missing" not in str(exc_info.value)

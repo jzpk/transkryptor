@@ -182,9 +182,11 @@ class TestExtract:
     def test_broken_archive(self, tmp_path: Path) -> None:
         archive = tmp_path / "s.zip"
         archive.write_bytes(b"not a zip")
-        with pytest.raises(ProjectError):
+        with pytest.raises(ProjectError) as exc_info:
             extract_series(archive, tmp_path / "cel" / "s")
         assert not (tmp_path / "cel").exists()
+        assert "nie jest archiwum ZIP" in exc_info.value.user_message
+        assert "zip" in exc_info.value.details
 
     def test_failed_import_keeps_existing_folder(self, tmp_path: Path) -> None:
         archive = _zip(tmp_path / "s.zip", {"a.txt": b"x"})

@@ -362,10 +362,8 @@ class AudioPlayer(QObject):
             self.set_playback_file(None)
             return
         self._last_error = ImportAudioError(
-            user_message=tr(
-                "player.error.read",
-                reason=error_string or tr("player.error.unknown"),
-            ),
+            user_message=tr("player.error.read"),
             retry_hint=tr("player.error.read.hint"),
+            details=error_string,
         )
         self.playback_error.emit(self._last_error)

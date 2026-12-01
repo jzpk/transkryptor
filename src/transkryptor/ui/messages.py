@@ -31,4 +31,10 @@ def show_error(parent: QWidget, title: str, error: AppError) -> None:
     message = error.user_message
     if error.retry_hint:
         message += f"\n\n{error.retry_hint}"
-    QMessageBox.warning(parent, title, message)
+    if not error.details:
+        QMessageBox.warning(parent, title, message)
+        return
+    # Techniczna przyczyna (zwykle po angielsku) - pod „Pokaż szczegóły”.
+    box = QMessageBox(QMessageBox.Icon.Warning, title, message, parent=parent)
+    box.setDetailedText(error.details)
+    box.exec()

@@ -49,6 +49,7 @@ from transkryptor.asr import diarization
 from transkryptor.asr.backend import BackendFactory, faster_whisper_backend
 from transkryptor.asr.chunked import ChunkDone, ChunkedWhisperBackend
 from transkryptor.asr.diarization import DiarizationCancelled, EmbedderFactory
+from transkryptor.asr.failures import describe_failure
 from transkryptor.asr.models import DEFAULT_MODEL, AsrModelInfo
 from transkryptor.asr.results import (
     SegmentResult,
@@ -67,14 +68,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 LANGUAGE = "pl"
-# Fragmenty natywnych komunikatów o braku pamięci (CTranslate2/MKL, C++, numpy).
-_OUT_OF_MEMORY_MARKERS = (
-    "failed to allocate",
-    "bad_alloc",
-    "out of memory",
-    "unable to allocate",
-)
-
 DEVICES = ("auto", "cpu")
 # Limit podpowiedzi kontekstowej i słownika: okno promptu Whispera to
 # 224 tokeny, a długi prompt sprzyja halucynacjom (powtarzaniu promptu).
@@ -418,24 +411,9 @@ def _guarded(raw_segments: Iterable[Any]) -> Iterator[Any]:
 
 
 def transcription_error(error: Exception) -> TranscriptionError:
-    """Buduje komunikat dla użytkownika; brak pamięci dostaje własny."""
-    if is_out_of_memory(error):
-        return TranscriptionError(
-            user_message=tr("asr.error.out_of_memory"),
-            retry_hint=tr("asr.error.out_of_memory.hint"),
-        )
-    return TranscriptionError(
-        user_message=tr("asr.error.transcribe", reason=error),
-        retry_hint=tr("asr.error.transcribe.hint"),
-    )
-
-
-def is_out_of_memory(error: BaseException) -> bool:
-    """Czy wyjątek oznacza brak pamięci (Python lub natywne biblioteki)."""
-    if isinstance(error, MemoryError):
-        return True
-    message = str(error).lower()
-    return any(marker in message for marker in _OUT_OF_MEMORY_MARKERS)
+    """Błąd transkrypcji dla użytkownika (opis przyczyny: ``asr/failures.py``)."""
+    failure = describe_failure(error)
+    return TranscriptionError(failure.message, failure.hint, failure.details)
 
 
 def _short(error: Exception) -> str:
@@ -492,7 +470,6 @@ __all__ = [
     "TranscriptionError",
     "build_hotwords",
     "compose_prompt",
-    "is_out_of_memory",
     "transcribe",
     "transcription_error",
 ]

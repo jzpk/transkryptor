@@ -87,9 +87,31 @@ def compile_query(query: str, options: SearchOptions) -> regex.Pattern[str]:
     try:
         return regex.compile(pattern, flags)
     except regex.error as error:
-        # ``msg`` (bez pozycji) istnieje w regex.error, choć nie w stubach.
-        reason = getattr(error, "msg", None) or str(error)
-        raise SearchError(tr("search.error.regex", reason=reason)) from error
+        raise SearchError(
+            tr("search.error.regex", reason=_regex_reason(error))
+        ) from error
+
+
+# Początki komunikatów pakietu ``regex`` (po angielsku) → klucze tłumaczeń.
+_REGEX_REASONS = (
+    ("missing )", "search.error.regex.paren_missing"),
+    ("unbalanced parenthesis", "search.error.regex.paren_extra"),
+    ("nothing to repeat", "search.error.regex.repeat"),
+    ("multiple repeat", "search.error.regex.repeat"),
+    ("unterminated character set", "search.error.regex.set"),
+    ("bad escape", "search.error.regex.escape"),
+)
+
+
+def _regex_reason(error: regex.error) -> str:
+    """Przyczyna błędu wzorca w języku interfejsu (nie po angielsku)."""
+    # ``msg`` i ``pos`` istnieją w regex.error, choć nie w stubach.
+    message = str(getattr(error, "msg", "") or error)
+    for prefix, key in _REGEX_REASONS:
+        if message.startswith(prefix):
+            return tr(key)
+    position = getattr(error, "pos", None)
+    return tr("search.error.regex.other", position=(position or 0) + 1)
 
 
 def find_all(
