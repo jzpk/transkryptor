@@ -216,14 +216,11 @@ class ExportController(QObject):
         document = self._document()
         if anonymize and not self._confirm_anonymized(document):
             return False
-        file_filter = (
-            tr("export.filter") if exporter.key == DOCX else exporter.file_filter
-        )
         path = self._sources.ask_path(
             self._parent,
             title,
             self._default_name(document, anonymize, exporter.suffix),
-            file_filter,
+            exporter.file_filter,
             exporter.suffix,
         )
         if path is None:
@@ -269,11 +266,9 @@ class ExportController(QObject):
     @staticmethod
     def _title(exporter: Exporter, anonymize: bool) -> str:
         """Tytuł okna zapisu i komunikatów eksportu do danego formatu."""
-        if exporter.key == DOCX:
-            return tr("export.dialog.anonymized" if anonymize else "export.dialog")
         return tr(
             "export.dialog.as_anonymized" if anonymize else "export.dialog.as",
-            format=exporter.label,
+            format=exporter.short_name,
         )
 
     def _confirm_anonymized(self, document: Document) -> bool:

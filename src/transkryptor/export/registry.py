@@ -47,8 +47,14 @@ class Exporter:
         return tr(self.label_key)
 
     @property
+    def short_name(self) -> str:
+        """Krótka nazwa formatu do tytułu okna („Eksport do pliku ODT”)."""
+        return tr(f"export.short.{self.key}")
+
+    @property
     def file_filter(self) -> str:
-        return f"{self.label} (*{self.suffix})"
+        """Filtr okna zapisu, np. „Dokumenty ODT (*.odt)”."""
+        return f"{tr(f'export.files.{self.key}')} (*{self.suffix})"
 
 
 def _docx(
