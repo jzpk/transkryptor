@@ -6,6 +6,42 @@ workflow „Wydanie” złoży je w sekcję z numerem wersji i datą, a jej tre�
 trafi do sekcji „Nowości w tej wersji” not wydania. Brak fragmentów blokuje
 wydanie.
 
+## 0.12.3 - 2026-12-01
+
+- **Eksport z czasami bez czasów:** eksport do ELAN, Praat, SRT albo
+  WebVTT tekstu niepowiązanego z nagraniem kończy się komunikatem od
+  razu, przed raportem gotowości i wyborem pliku. Komunikaty błędów
+  eksportu mają w tytule eksportowany format zamiast zawsze
+  „Eksport DOCX” (#100).
+
+- **Nazwa pliku z sygnatury z „/” albo „:”:** proponowana nazwa przy
+  zapisie projektu, paczki i eksporcie zamienia znaki niedozwolone
+  w nazwach plików na „_” (`WRO/12:3` → `WRO_12_3.docx`) zamiast ucinać
+  część sygnatury przed „/” (#101).
+
+- **Wersje bibliotek w dzienniku wydania:** dziennik diagnostyczny
+  w wydaniach (AppImage, Windows) podaje wersje spakowanych bibliotek
+  (PySide6, faster-whisper i innych) zamiast „not installed” (#103).
+
+- **Nieudany import nagrania:** pusty, uszkodzony albo niebędący
+  nagraniem plik jest odrzucany od razu, z komunikatem. Program nie
+  oznacza już pracy jako zmienionej (gwiazdka w tytule), nie wpisuje
+  sygnatury z nazwy pliku i przy następnym imporcie nie pyta o zmianę
+  nagrania, którego nie wczytano (#97).
+
+- **Długość uciętego MP3:** ucięty albo niekompletny plik MP3 (np.
+  przerwane kopiowanie) ma prawdziwą długość zamiast długości całego
+  nagrania z nagłówka, więc odtwarzacz, pokrycie, luki, statystyki,
+  przegląd serii i szacowany czas szkiców liczą się dla dźwięku, który
+  jest w pliku (#98).
+
+- **Węższe okno:** okno da się zwęzić do ok. 900 px (np. na pół ekranu
+  Full HD) także po otwarciu projektu - tempo i pętla A-B przechodzą
+  pod suwak odtwarzacza, autor i data pod tytuł transkrypcji, a stan
+  eksportu w pasku stanu skraca się wielokropkiem (pełny tekst
+  w podpowiedzi), a „Co nowego” i „Zgłoś problem” zostają przy samej
+  ikonie. Kontrolki nie nachodzą już na siebie (#99).
+
 ## 0.12.2 - 2026-11-30
 
 - **Uszkodzone pliki w serii nagrań:** puste, uszkodzone albo niebędące
