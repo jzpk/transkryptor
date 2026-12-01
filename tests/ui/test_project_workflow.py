@@ -71,7 +71,11 @@ def answer_questions(monkeypatch, answers: dict[str, Button]) -> list[tuple]:
         calls.append((title, buttons))
         return answers.get(title, Button.Cancel)
 
+    def fake_exec(box):  # pytanie o niezapisane zmiany ma własne przyciski
+        return fake(None, box.windowTitle(), box.text(), box.standardButtons())
+
     monkeypatch.setattr(QMessageBox, "question", staticmethod(fake))
+    monkeypatch.setattr(QMessageBox, "exec", fake_exec)
     return calls
 
 
@@ -410,12 +414,12 @@ class TestCloseQuestions:
     ) -> None:
         window.editor.setPlainText("bez projektu")
         calls = answer_questions(
-            monkeypatch, {tr("session.discard.title"): Button.Save}
+            monkeypatch, {tr("session.unsaved.title"): Button.Save}
         )
         target = tmp_path / "z-pytania.transkr"
         save_dialog(monkeypatch, target)
         assert window.session.can_close()
-        assert calls[0][0] == tr("session.discard.title")
+        assert calls[0][0] == tr("session.unsaved.title")
         assert target.is_file()  # „Zapisz” w oknie pytania zapisało projekt
 
 
@@ -696,7 +700,7 @@ class TestImportDocx:
         self, window, tmp_path, monkeypatch
     ) -> None:
         window.editor.setPlainText("niewyeksportowana praca")
-        answer_questions(monkeypatch, {tr("session.discard.title"): Button.Cancel})
+        answer_questions(monkeypatch, {tr("session.unsaved.title"): Button.Cancel})
         path = tmp_path / "x.docx"
         export_docx(Document(text="x"), path)
         assert not window.session.import_docx(path)

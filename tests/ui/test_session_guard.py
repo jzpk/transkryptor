@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from transkryptor.asr.manager import ModelManager
 from transkryptor.asr.results import SegmentResult, TranscriptionResult
+from transkryptor.i18n import tr
 from transkryptor.net import DownloadCancelled
 from transkryptor.ui.main_window import MainWindow
 
@@ -34,6 +35,8 @@ def answer_dialog(monkeypatch, button) -> list[bool]:
         return button
 
     monkeypatch.setattr(QMessageBox, "question", staticmethod(fake_question))
+    # Pytanie o niezapisane zmiany ma własne przyciski (``exec``).
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: fake_question(box))
     return calls
 
 
@@ -46,6 +49,9 @@ def answer_question_texts(monkeypatch, button) -> list[str]:
         return button
 
     monkeypatch.setattr(QMessageBox, "question", staticmethod(fake_question))
+    monkeypatch.setattr(
+        QMessageBox, "exec", lambda box: fake_question(None, "", box.text())
+    )
     return texts
 
 
@@ -235,3 +241,19 @@ class TestCloseDuringDownload:
         calls = answer_dialog(monkeypatch, QMessageBox.StandardButton.No)
         assert window.session.can_close()
         assert calls == []
+
+
+def test_unsaved_question_names_what_the_buttons_do(window, monkeypatch) -> None:
+    make_dirty(window)
+    seen: list[tuple[str, list[str]]] = []
+
+    def fake_exec(box):
+        seen.append((box.windowTitle(), [b.text() for b in box.buttons()]))
+        return QMessageBox.StandardButton.Cancel
+
+    monkeypatch.setattr(QMessageBox, "exec", fake_exec)
+    assert not window.session.maybe_discard_changes()
+    title, buttons = seen[0]
+    assert title == tr("session.unsaved.title")
+    assert tr("session.discard.save") in buttons
+    assert tr("session.unsaved.discard") in buttons

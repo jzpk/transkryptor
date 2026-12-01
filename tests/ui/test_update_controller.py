@@ -207,7 +207,7 @@ def test_install_respects_unsaved_work(qtbot, window, no_blocking_dialogs) -> No
     download(qtbot, window)  # ochrona sesji: odpowiedź „nie”
     assert applied == []
     assert window.isVisible()
-    assert [k for k, _t, _x in no_blocking_dialogs] == ["question"]
+    assert [k for k, _t, _x in no_blocking_dialogs] == ["exec"]
     banner = window.updates.banner
     assert banner.label.text() == tr("update.ready", version="9.0.0")
     assert banner.install_button.isVisibleTo(window)
