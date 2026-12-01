@@ -46,8 +46,8 @@ from transkryptor.errors import AppError
 from transkryptor.i18n import tr
 from transkryptor.ui.editor import TranscriptionEditor
 from transkryptor.ui.messages import show_error
-from transkryptor.ui.player_bar import format_ms
 from transkryptor.ui.question_words_dialog import QuestionWordsDialog
+from transkryptor.ui.time_format import format_ms
 
 
 class QuestionnaireAccess(Protocol):

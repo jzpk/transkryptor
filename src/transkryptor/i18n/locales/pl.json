@@ -1510,6 +1510,7 @@
   "pack.export": "Eksportuj paczkę…",
   "pack.export.tooltip": "Jeden plik z projektem, nagraniem, regułami, wstawkami, ustawieniami notacji i szablonem DOCX - do przekazania weryfikatorowi",
   "pack.export.title": "Eksportuj paczkę",
+  "pack.export.save": "Zapisz paczkę…",
   "pack.export.header": "Zawartość paczki",
   "pack.export.item.project": "projekt {name}",
   "pack.export.item.audio": "nagranie {name}",

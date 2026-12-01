@@ -17,6 +17,7 @@ a wybrany ręcznie folder nie był zapamiętywany. Teraz:
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import replace
@@ -100,7 +101,9 @@ class SaveLocation:
             # Plik w nowym folderze dopiero powstanie - folder zostaje.
             if created is not None and (path is None or path.parent != created):
                 _remove_if_empty(created)
-        if path is not None:
+        # Folderu bez prawa zapisu nie zapamiętuje - zapis i tak się nie uda,
+        # a kolejne okno nie powinno znów w nim startować.
+        if path is not None and os.access(path.parent, os.W_OK):
             self.remember(path)
         return path
 

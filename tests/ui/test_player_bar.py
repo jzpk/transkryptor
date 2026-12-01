@@ -7,7 +7,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 
 from transkryptor.audio.player import AudioPlayer
-from transkryptor.ui.player_bar import PLAYBACK_RATES, PlayerBar, format_ms
+from transkryptor.ui.player_bar import PLAYBACK_RATES, PlayerBar
+from transkryptor.ui.time_format import format_ms
 
 SAMPLE_MP3 = "tests/fixtures/audio/sample.mp3"
 
@@ -86,8 +87,8 @@ from PySide6.QtGui import QKeySequence  # noqa: E402
 
 from transkryptor.settings import PlayerSettings, Settings  # noqa: E402
 from transkryptor.ui.main_window import MainWindow  # noqa: E402
-from transkryptor.ui.player_bar import format_loop  # noqa: E402
 from transkryptor.ui.shortcuts import PLAYER_ACTIONS  # noqa: E402
+from transkryptor.ui.time_format import format_loop  # noqa: E402
 
 CTRL = Qt.KeyboardModifier.ControlModifier
 SHIFT = Qt.KeyboardModifier.ShiftModifier
@@ -348,3 +349,10 @@ class TestLoopControls:
         assert window.editor.toPlainText() == ""
         qtbot.keyClick(window.editor, Qt.Key.Key_L, CTRL | SHIFT)
         assert player.loop_range is None
+
+
+def test_length_below_a_second_is_not_zero() -> None:
+    from transkryptor.ui.time_format import format_length
+
+    assert format_length(200) == "< 00:01"
+    assert format_length(61_000) == "01:01"

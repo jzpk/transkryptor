@@ -73,7 +73,7 @@ from transkryptor.ui.corpus_task import CorpusTask, Progress
 from transkryptor.ui.file_dialogs import ask_save_path
 from transkryptor.ui.layout import muted_label
 from transkryptor.ui.messages import show_error
-from transkryptor.ui.player_bar import format_ms
+from transkryptor.ui.time_format import format_ms
 
 # Margines odsłuchu przed i po fragmencie (czasy słów są ciasne).
 CLIP_MARGIN_MS = 400

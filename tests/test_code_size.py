@@ -22,7 +22,7 @@ MODULE_EXCEPTIONS = {
     "ui/corpus_dialog.py": 861,
     "ui/editor.py": 678,
     "ui/main_window.py": 1068,
-    "ui/player_bar.py": 626,
+    "ui/player_bar.py": 611,
     "ui/session.py": 528,
     "ui/settings_pages.py": 518,
     "ui/sync_controller.py": 506,

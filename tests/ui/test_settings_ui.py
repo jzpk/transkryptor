@@ -190,6 +190,21 @@ class TestSettingsDialog:
         )
         assert dialog.settings().appearance.theme == "light"
 
+    def test_high_contrast_hint_only_for_that_theme(self, qtbot) -> None:
+        dialog = SettingsDialog(Settings())
+        qtbot.addWidget(dialog)
+        page = dialog.appearance_page
+        assert page.high_contrast_hint.isHidden()
+        page.theme_combo.setCurrentIndex(page.theme_combo.findData("high_contrast"))
+        assert not page.high_contrast_hint.isHidden()
+
+    def test_default_font_is_shown_in_the_disabled_field(self, qtbot) -> None:
+        dialog = SettingsDialog(Settings())
+        qtbot.addWidget(dialog)
+        combo = dialog.appearance_page.font_combo
+        assert not combo.isEnabled()
+        assert combo.currentFont().family() == "Charis SIL"
+
     def test_language_choice_announces_restart(self, qtbot) -> None:
         dialog = SettingsDialog(Settings())
         qtbot.addWidget(dialog)

@@ -27,7 +27,7 @@ from transkryptor.document.coverage import (
 from transkryptor.document.progress import format_percent, total_ms
 from transkryptor.document.verification import clipped
 from transkryptor.i18n import tr
-from transkryptor.ui.player_bar import format_ms
+from transkryptor.ui.time_format import format_ms
 from transkryptor.ui.waveform import WaveformController
 
 Range = tuple[int, int]

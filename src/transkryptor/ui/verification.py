@@ -29,8 +29,9 @@ from transkryptor.document import verification
 from transkryptor.document.verification import MIN_GAP_MS, Range
 from transkryptor.i18n import tr
 from transkryptor.ui.editor import TranscriptionEditor
-from transkryptor.ui.player_bar import PlayerBar, format_ms
+from transkryptor.ui.player_bar import PlayerBar
 from transkryptor.ui.sync_controller import SyncController
+from transkryptor.ui.time_format import format_ms
 
 
 class VerificationController(QObject):

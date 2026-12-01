@@ -1510,6 +1510,7 @@
   "pack.export": "Export package…",
   "pack.export.tooltip": "A single file with the project, recording, rules, snippets, notation settings and DOCX template - to hand over to a verifier",
   "pack.export.title": "Export package",
+  "pack.export.save": "Save pack…",
   "pack.export.header": "Package contents",
   "pack.export.item.project": "project {name}",
   "pack.export.item.audio": "recording {name}",

@@ -133,3 +133,16 @@ def test_settings_page_round_trips_save_folder(window, tmp_path) -> None:
     dialog = SettingsDialog(custom, window)
     assert dialog.project_page.save_dir_edit.text() == str(tmp_path)
     assert dialog.settings() == custom
+
+
+def test_read_only_folder_is_not_remembered(window, monkeypatch, tmp_path) -> None:
+    locked = tmp_path / "tylko-odczyt"
+    locked.mkdir()
+    locked.chmod(0o555)
+    try:
+        record_save_dialog(monkeypatch, locked / "wywiad.transkr")
+        window.editor.setPlainText("tekst")
+        window.session.save_project_as()
+        assert window.settings_store.current.project.save_dir != str(locked)
+    finally:
+        locked.chmod(0o755)

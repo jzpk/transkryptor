@@ -50,6 +50,7 @@ from transkryptor.ui.shortcuts import (
     action_tooltip,
 )
 from transkryptor.ui.theme import set_props
+from transkryptor.ui.time_format import format_length, format_loop, format_ms
 from transkryptor.ui.wrap_row import WrapRow
 
 PLAYBACK_RATES: tuple[tuple[str, float], ...] = (
@@ -65,22 +66,6 @@ DEFAULT_RATE_INDEX = 2  # 1x
 
 def _clamp(value: int | None, maximum: int) -> int | None:
     return None if value is None else max(0, min(value, maximum))
-
-
-def format_ms(milliseconds: int) -> str:
-    """Formatuje milisekundy jako mm:ss."""
-    total_seconds = max(0, milliseconds // 1000)
-    return f"{total_seconds // 60:02d}:{total_seconds % 60:02d}"
-
-
-def format_loop(start_ms: int | None, end_ms: int | None) -> str:
-    """Etykieta zakresu pętli, np. „A 01:12 - B 01:18”; pusta bez znaczników."""
-    if start_ms is None:
-        return ""
-    label = f"A {format_ms(start_ms)}"
-    if end_ms is not None:
-        label += f" - B {format_ms(end_ms)}"
-    return label
 
 
 class SoundMenu(QMenu):
@@ -586,7 +571,7 @@ class PlayerBar(QFrame):
             self.file_label.setText(source.name)
             self.file_label.setToolTip(str(source))
             self.file_hint_label.setText(
-                tr("player.duration", duration=format_ms(duration_ms))
+                tr("player.duration", duration=format_length(duration_ms))
             )
         if has_media and self._pending_state is not None:
             self.restore_state(self._pending_state)

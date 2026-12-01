@@ -85,6 +85,10 @@ class PackExportDialog(QDialog):
             QDialogButtonBox.StandardButton.Save
             | QDialogButtonBox.StandardButton.Cancel
         )
+        # „Zachowaj” (Save w tłumaczeniu Qt) nie mówi, że powstanie paczka.
+        save = buttons.button(QDialogButtonBox.StandardButton.Save)
+        if save is not None:
+            save.setText(tr("pack.export.save"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
