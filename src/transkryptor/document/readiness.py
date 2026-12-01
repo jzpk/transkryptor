@@ -3,7 +3,8 @@
 Zbiera w jednym miejscu informacje rozproszone po panelach okna:
 niezamknięte (niezignorowane) ostrzeżenia walidatora, niesprawdzone
 niepewne słowa szkicu ASR, otwarte komentarze, akapity bez mówcy (gdy
-dokument w ogóle przypisuje mówców) i puste pola metryczki. Pozycja raportu
+dokument w ogóle przypisuje mówców) oraz puste albo niepoprawne pola
+metryczki (rok urodzenia, data nagrania). Pozycja raportu
 ma kategorię, opis i zakres w tekście (pozycje Pythona) albo klucz pola
 metryczki - okno raportu (``ui/readiness_dialog.py``) przechodzi z niej do
 miejsca w tekście lub do pola formularza.
@@ -16,6 +17,7 @@ from dataclasses import dataclass
 
 from transkryptor.document.comments import Comment
 from transkryptor.document.metadata import MetadataField, enabled_fields
+from transkryptor.document.metadata_values import value_problem
 from transkryptor.document.speakers import paragraph_spans
 from transkryptor.notation.validator import NotationWarning
 
@@ -86,10 +88,23 @@ def build_report(
             for index, (start, end) in enumerate(paragraph_spans(text))
             if index not in paragraph_speakers and text[start:end].strip()
         )
-    values = metadata or {}
-    issues.extend(
-        Issue(METADATA, field.display_label, field=field.key)
-        for field in enabled_fields(fields)
-        if not values.get(field.key, "").strip()
-    )
+    issues.extend(_metadata_issues(metadata or {}, fields))
     return ReadinessReport(tuple(issues))
+
+
+def _metadata_issues(
+    values: Mapping[str, str], fields: Iterable[MetadataField]
+) -> list[Issue]:
+    """Puste pola metryczki, potem pola z niepoprawną wartością (np. rokiem)."""
+    enabled = enabled_fields(fields)
+    issues = [
+        Issue(METADATA, field.display_label, field=field.key)
+        for field in enabled
+        if not values.get(field.key, "").strip()
+    ]
+    for field in enabled:
+        problem = value_problem(field.key, values.get(field.key, ""))
+        if problem is not None:
+            label = f"{field.display_label}: {problem}"
+            issues.append(Issue(METADATA, label, field=field.key))
+    return issues
