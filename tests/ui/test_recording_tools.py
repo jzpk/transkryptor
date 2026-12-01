@@ -53,7 +53,7 @@ def test_coverage_map_shows_gaps_and_percent(window) -> None:
     assert window.waveform.panel.overview.gaps == list(coverage.gaps)
     label = window.waveform.panel.coverage_label.text()
     assert label.startswith("Pokrycie: 33%")
-    assert f"luki: {len(coverage.gaps)}" in label
+    assert f"luki od 3 s: {len(coverage.gaps)}" in label
 
 
 def test_gap_navigation_moves_playback_and_cursor(window, qtbot) -> None:

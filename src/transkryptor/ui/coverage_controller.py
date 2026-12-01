@@ -19,7 +19,11 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QWidget
 
 from transkryptor.audio.player import AudioPlayer
-from transkryptor.document.coverage import gap_target, transcription_gaps
+from transkryptor.document.coverage import (
+    MIN_GAP_MS,
+    gap_target,
+    transcription_gaps,
+)
 from transkryptor.document.progress import format_percent, total_ms
 from transkryptor.document.verification import clipped
 from transkryptor.i18n import tr
@@ -102,6 +106,7 @@ class CoverageController(QObject):
             tr(
                 "coverage.label",
                 percent=format_percent(self.ratio),
+                seconds=MIN_GAP_MS // 1000,
                 gaps=len(self.gaps),
             )
         )
@@ -110,6 +115,7 @@ class CoverageController(QObject):
                 "coverage.label.tooltip",
                 covered=format_ms(total_ms(covered)),
                 duration=format_ms(duration),
+                seconds=MIN_GAP_MS // 1000,
                 gap_time=format_ms(total_ms(self.gaps)),
             )
         )
