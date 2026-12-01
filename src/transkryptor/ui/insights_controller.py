@@ -148,6 +148,8 @@ class InsightsController(QObject):
             self.run(dialog)
         else:
             self.refresh()
+            # Okno zamknięte przez użytkownika zostaje ukryte - pokaż je znowu.
+            self.run(self.dialog)
             self.dialog.raise_()
             self.dialog.activateWindow()
         self.dialog.show_page(page)
