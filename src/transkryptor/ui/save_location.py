@@ -9,13 +9,16 @@ a wybrany ręcznie folder nie był zapamiętywany. Teraz:
   otwartego z innego miejsca;
 - dopóki użytkownik nie wybrał folderu, eksport i paczka zapisanego
   projektu startują obok niego, a bez pliku projektu - w folderze
-  domyślnym ``Dokumenty/Transkryptor`` (tworzonym przy pierwszym zapisie).
+  domyślnym ``Dokumenty/Transkryptor``. Okno zapisu tworzy go na czas
+  wyboru pliku i usuwa, gdy po zamknięciu okna został pusty (anulowano albo
+  zapisano gdzie indziej); okna otwierania startują wtedy w Dokumentach.
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 
@@ -64,8 +67,8 @@ class SaveLocation:
     def start_dir(self) -> str:
         """Folder startowy okna: wybrany, obok zapisanego projektu albo domyślny.
 
-        Folder domyślny powstaje tu, żeby okno mogło się w nim otworzyć; gdy
-        się nie da (brak uprawnień), okno startuje w katalogu domowym.
+        Nieistniejącego folderu domyślnego nie tworzy - okno otwierania
+        startuje wtedy w folderze nadrzędnym (Dokumentach).
         """
         chosen = self.chosen()
         if chosen is not None:
@@ -74,12 +77,10 @@ class SaveLocation:
         if project is not None and project.parent.is_dir():
             return str(project.parent)
         folder = default_save_dir()
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except OSError:
-            logger.warning("Save folder could not be created", exc_info=True)
-            return str(Path.home())
-        return str(folder)
+        for candidate in (folder, folder.parent):
+            if candidate.is_dir():
+                return str(candidate)
+        return str(Path.home())
 
     def ask(
         self,
@@ -90,11 +91,32 @@ class SaveLocation:
         suffix: str,
     ) -> Path | None:
         """Okno zapisu pliku ``name`` w folderze startowym; zapamiętuje wybór."""
+        created = self._create_default_folder()
         default = str(Path(self.start_dir()) / Path(name).name)
-        path = ask_save_path(parent, title, default, file_filter, suffix)
+        path = None
+        try:
+            path = ask_save_path(parent, title, default, file_filter, suffix)
+        finally:
+            # Plik w nowym folderze dopiero powstanie - folder zostaje.
+            if created is not None and (path is None or path.parent != created):
+                _remove_if_empty(created)
         if path is not None:
             self.remember(path)
         return path
+
+    def _create_default_folder(self) -> Path | None:
+        """Tworzy folder domyślny na czas okna zapisu; zwraca go, gdy powstał."""
+        if self.chosen() is not None or self._project_path() is not None:
+            return None
+        folder = default_save_dir()
+        if folder.is_dir():
+            return None
+        try:
+            folder.mkdir(parents=True)
+        except OSError:
+            logger.warning("Save folder could not be created", exc_info=True)
+            return None
+        return folder
 
     def remember(self, path: Path) -> None:
         """Folder pliku ``path`` staje się folderem zapisu.
@@ -109,3 +131,9 @@ class SaveLocation:
         self._settings_store.save(
             replace(current, project=replace(current.project, save_dir=folder))
         )
+
+
+def _remove_if_empty(folder: Path) -> None:
+    """Usuwa folder utworzony dla okna zapisu, gdy nic w nim nie zapisano."""
+    with suppress(OSError):
+        folder.rmdir()  # tylko pusty

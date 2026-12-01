@@ -28,13 +28,42 @@ def record_save_dialog(monkeypatch, answer: Path | None) -> list[str]:
     return proposed
 
 
-def test_default_folder_is_created_on_first_save(window, monkeypatch) -> None:
-    default = save_location.default_save_dir()
-    proposed = record_save_dialog(monkeypatch, None)
+def fresh_default(monkeypatch, tmp_path: Path) -> Path:
+    """Folder domyślny, którego jeszcze nie ma (w osobnych „Dokumentach”)."""
+    (tmp_path / "documents").mkdir()
+    default = tmp_path / "documents" / "Transkryptor"
+    monkeypatch.setattr(save_location, "default_save_dir", lambda: default)
+    return default
+
+
+def test_default_folder_is_offered_and_kept_after_saving_in_it(
+    window, monkeypatch, tmp_path
+) -> None:
+    default = fresh_default(monkeypatch, tmp_path)
+    seen: list[bool] = []
+
+    def fake(_parent, _title, path, *_args, **_kwargs):
+        seen.append(Path(path).parent.is_dir())
+        assert Path(path).parent == default
+        return str(default / "wywiad.transkr"), ""
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(fake))
     window.editor.setPlainText("tekst")
     window.session.save_project_as()
-    assert default.is_dir()
+    assert seen == [True]
+    assert (default / "wywiad.transkr").is_file()
+
+
+def test_default_folder_is_not_left_empty(window, monkeypatch, tmp_path) -> None:
+    default = fresh_default(monkeypatch, tmp_path)
+    proposed = record_save_dialog(monkeypatch, None)  # anulowano
+    window.editor.setPlainText("tekst")
+    window.session.save_project_as()
     assert Path(proposed[0]).parent == default
+    assert not default.exists()
+    record_save_dialog(monkeypatch, tmp_path / "gdzie-indziej.transkr")
+    window.session.save_project_as()
+    assert not default.exists()
 
 
 def test_export_goes_next_to_saved_project(window, monkeypatch, tmp_path) -> None:
