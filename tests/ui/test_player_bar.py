@@ -302,14 +302,17 @@ class TestLoopControls:
         assert player.loop_range is not None
         assert player.loop_range[0] == 0
 
-    def test_b_before_a_is_rejected(self, qtbot, player_bar) -> None:
+    def test_b_before_a_swaps_the_markers(self, qtbot, player_bar) -> None:
         bar, player = player_bar
         self._ready(qtbot, bar, player)
         self._at(qtbot, player, 10_000)
         bar.mark_a()
         self._at(qtbot, player, 5000)
         bar.mark_b()
-        assert "B" not in bar.loop_label.text()
+        start, end = bar.loop_points()
+        assert 4500 < start < 5500 and 9500 < end < 10_500
+        assert bar.loop_label.text().startswith("A 00:0")
+        assert "B 00:1" in bar.loop_label.text()
 
     def test_a_only_loops_to_end(self, qtbot, player_bar) -> None:
         bar, player = player_bar

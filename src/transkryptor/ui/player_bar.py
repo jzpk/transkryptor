@@ -508,16 +508,15 @@ class PlayerBar(QFrame):
         self._sync_active_loop()
 
     def mark_b(self) -> None:
-        """Ustawia koniec pętli; bez A pętla zaczyna się od początku nagrania."""
+        """Koniec pętli; bez A od początku nagrania, przed A - zamiana A i B."""
         if not self._has_media:
             return
         position = self._player.position_ms
         start = self._loop_a if self._loop_a is not None else 0
-        if position <= start:
+        if position == start:
             QApplication.beep()
             return
-        self._loop_a = start
-        self._loop_b = position
+        self._loop_a, self._loop_b = sorted((start, position))
         self._sync_active_loop()
 
     def toggle_loop(self) -> None:

@@ -528,7 +528,7 @@
   "player.rate": "TEMPO",
   "player.rate.tooltip": "Prędkość odtwarzania",
   "player.loop_a.tooltip": "Początek pętli w bieżącym miejscu",
-  "player.loop_b.tooltip": "Koniec pętli w bieżącym miejscu",
+  "player.loop_b.tooltip": "Koniec pętli w bieżącym miejscu (przed punktem A - punkty zamienią się miejscami)",
   "player.loop": "Pętla",
   "player.loop.tooltip": "Odtwarzaj fragment A-B w kółko (bez B - do końca nagrania); wyłączenie czyści znaczniki",
   "player.no_media": "Nie wczytano nagrania",

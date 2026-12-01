@@ -528,7 +528,7 @@
   "player.rate": "SPEED",
   "player.rate.tooltip": "Playback speed",
   "player.loop_a.tooltip": "Loop start at the current position",
-  "player.loop_b.tooltip": "Loop end at the current position",
+  "player.loop_b.tooltip": "Loop end at the current position (before point A - the points swap places)",
   "player.loop": "Loop",
   "player.loop.tooltip": "Play the A-B fragment repeatedly (without B - to the end of the recording); turning it off clears the markers",
   "player.no_media": "No recording loaded",
