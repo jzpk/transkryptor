@@ -12,6 +12,7 @@ import argparse
 import logging
 import multiprocessing
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from transkryptor import __version__, diagnostics, fileio
@@ -243,6 +244,8 @@ def build_parser() -> argparse.ArgumentParser:
         help=tr("cli.version"),
     )
     options.add_argument("--self-test", action="store_true", help=tr("cli.self_test"))
+    files = parser.add_argument_group(tr("cli.arguments"))
+    files.add_argument("paths", nargs="*", metavar=tr("cli.file"), help=tr("cli.files"))
     return parser
 
 
@@ -272,24 +275,27 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("transkryptor")
     app.setApplicationDisplayName("Transkryptor")
     app.setApplicationVersion(__version__)
+    # Nazwa pliku .desktop - portal pulpitu (Wayland, Flatpak) rozpoznaje aplikację.
+    app.setDesktopFileName(app.applicationName())
     install_qt_translations(app)
     apply_theme(app)
     log_qt_environment(app)
     # Odwołanie trzyma okno przy życiu do końca pętli zdarzeń.
-    window = open_main_window(app)
+    window = open_main_window(app, [Path(path) for path in args.paths])
     code = app.exec()
     del window
     logger.info("Session ended (exit code %d)", code)
     return code
 
 
-def open_main_window(app):
+def open_main_window(app, paths: Sequence[Path] = ()):
     """Ekran startowy ze sprawdzaniem aktualizacji, potem okno główne.
 
     Okno powstaje, gdy ekran sprawdza aktualizacje. Po zakończeniu albo
     „Pomiń” sprawdzenie przejmuje kontroler aktualizacji okna, który
     proponuje pobranie nowej wersji - pobiera ją dopiero na polecenie.
     """
+    from transkryptor.ui.launch_file import open_launch_file
     from transkryptor.ui.main_window import MainWindow
     from transkryptor.ui.startup_screen import StartupScreen
     from transkryptor.ui.update_controller import UpdateThread
@@ -309,6 +315,9 @@ def open_main_window(app):
     # ostrzeżenie o luce z wyniku sprawdzenia, na końcu samouczek.
     window.notices.post(window.session.offer_recovery)
     window.notices.post(window.report_rule_errors)
+    if paths:
+        # Jeden plik naraz - okno ma jedną transkrypcję (pozostałe pomija).
+        window.notices.post(lambda: open_launch_file(window, paths[0]))
     window.updates.adopt(thread)
     window.notices.post(window.tutorials.start_first_run)
     window.show()

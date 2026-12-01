@@ -89,3 +89,8 @@ def test_help_is_in_the_interface_language(capsys) -> None:
     assert output.startswith("użycie: transkryptor")
     assert "opcje:" in output
     assert "show this help" not in output
+
+
+def test_files_can_be_passed_on_the_command_line() -> None:
+    args = entrypoint.build_parser().parse_args(["wywiad.transkr"])
+    assert args.paths == ["wywiad.transkr"]
