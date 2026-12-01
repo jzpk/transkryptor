@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QDateEdit,
@@ -16,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from transkryptor.document.words import count_words
 from transkryptor.i18n import tr, tr_plural
 from transkryptor.ui.theme import set_props
 from transkryptor.ui.wrap_row import WrapRow
@@ -147,3 +150,13 @@ def side_dock(
 def words_label(count: int) -> str:
     """Odmiana „słowo” po liczebniku (1 słowo, 2 słowa, 5 słów)."""
     return tr_plural("main.words", count)
+
+
+def word_count_text(text: str, informant: Iterable[tuple[int, int]] | None) -> str:
+    """Licznik słów w nagłówku edytora; z mówcami - też słowa informatorów."""
+    words = count_words(text)
+    label = f"{words} {words_label(words)}"
+    if informant is None:
+        return label
+    informant_words = sum(count_words(text[start:end]) for start, end in informant)
+    return tr("main.words_informant", words=label, informant=informant_words)

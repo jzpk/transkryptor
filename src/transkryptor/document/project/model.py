@@ -10,6 +10,7 @@ from transkryptor.document.comments import Comment
 from transkryptor.document.diff import Version
 from transkryptor.document.questionnaire import QuestionMark
 from transkryptor.document.speakers import DEFAULT_SPEAKERS, Speaker
+from transkryptor.document.words import count_words
 from transkryptor.document.work_log import WorkLog
 from transkryptor.i18n import tr
 
@@ -157,4 +158,4 @@ class ProjectState:
 
     @property
     def word_count(self) -> int:
-        return len(self.text.split())
+        return count_words(self.text)

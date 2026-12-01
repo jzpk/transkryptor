@@ -24,6 +24,7 @@ from transkryptor.document.coverage import transcription_gaps
 from transkryptor.document.project.model import ProjectState
 from transkryptor.document.speakers import paragraph_spans
 from transkryptor.document.verification import normalized
+from transkryptor.document.words import count_words
 from transkryptor.i18n import tr
 
 Range = tuple[int, int]
@@ -58,7 +59,7 @@ def words_by_speaker(state: ProjectState) -> tuple[tuple[str, int], ...]:
     labels = {s.key: f"{s.key} ({s.description})" for s in state.speakers}
     counts: dict[str, int] = {}
     for index, (start, end) in enumerate(paragraph_spans(state.text)):
-        words = len(state.text[start:end].split())
+        words = count_words(state.text[start:end])
         if not words:
             continue
         key = state.paragraph_speakers.get(index)

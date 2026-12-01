@@ -65,7 +65,7 @@ from transkryptor.ui.layout import (
     label,
     shrinkable,
     side_dock,
-    words_label,
+    word_count_text,
 )
 from transkryptor.ui.learning_controller import RuleLearningController
 from transkryptor.ui.loading_overlay import LoadingOverlay
@@ -1041,16 +1041,9 @@ class MainWindow(QMainWindow):
         """
         self._sync_timer.stop()
         document = self.document
-        words = len(document.text.split())
-        text = f"{words} {words_label(words)}"
         uses_speakers = bool(document.paragraph_speakers)
-        if uses_speakers:
-            informant_words = sum(
-                len(document.text[start:end].split())
-                for start, end in self._informant_spans()
-            )
-            text = tr("main.words_informant", words=text, informant=informant_words)
-        self.word_count_label.setText(text)
+        informant = self._informant_spans() if uses_speakers else None
+        self.word_count_label.setText(word_count_text(document.text, informant))
         self.search_bar.set_informant_filter_available(uses_speakers)
         # Cofnięcie przypisania mówcy zmienia tylko format bloku.
         self.editor.refresh_speakers()
