@@ -1545,6 +1545,7 @@
   "series.import.error": "Could not import the recording series",
   "series.import.skipped.title": "Skipped files",
   "series.import.skipped.text": "These files in the archive are not recordings in a supported format and were skipped:\n{files}",
+  "series.import.skipped.unsafe": "These archive entries point outside the series folder (e.g. “../”) and were skipped for safety:\n{files}",
   "series.unreadable.title": "Damaged recordings",
   "series.unreadable.text": "No audio can be read from these files (they are empty, damaged or not recordings). They are not counted in the series and are not opened:\n{files}",
   "series.open_folder": "Open recordings folder…",

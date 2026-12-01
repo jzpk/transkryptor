@@ -58,6 +58,8 @@ class SeriesImport:
     skipped: tuple[str, ...] = ()
     # Pliki nagrań w folderze, z których nie da się odczytać dźwięku (#102).
     unreadable: tuple[str, ...] = ()
+    # Wpisy ze ścieżką wychodzącą poza archiwum (``../``) - pominięte (#110).
+    unsafe: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -173,13 +175,15 @@ def extract_series(
 ) -> SeriesImport:
     """Rozpakowuje nagrania z archiwum ZIP do ``folder`` (tworzy go, gdy trzeba).
 
-    Błąd odczytu archiwum, zapisu albo brak nagrań → ``ProjectError``;
+    Błąd odczytu archiwum, zapisu albo brak nagrań → ``ProjectError``,
+    a foldery utworzone dla serii, które zostały puste, są usuwane;
     przerwanie przez ``progress`` → :class:`ExtractionCancelled`.
     """
+    created = _missing_folders(folder)
     try:
         folder.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(archive_path) as archive:
-            members, skipped = _audio_members(archive)
+            members, skipped, unsafe = _audio_members(archive)
             if not members:
                 raise _no_recordings(archive_path)
             _check_space(members, folder)
@@ -187,10 +191,13 @@ def extract_series(
                 archive, members, folder, _Tracker(members, progress)
             )
     except ProjectError:
+        _remove_empty(created)
         raise
     except SizeLimitError as exc:
+        _remove_empty(created)
         raise _invalid(archive_path) from exc
     except (OSError, zipfile.BadZipFile, ValueError) as exc:
+        _remove_empty(created)
         raise _invalid(archive_path, exc) from exc
     return SeriesImport(
         folder,
@@ -198,22 +205,48 @@ def extract_series(
         tuple(extracted),
         tuple(skipped),
         tuple(path.name for path in unreadable_recordings(folder)),
+        tuple(unsafe),
     )
+
+
+def _missing_folders(folder: Path) -> list[Path]:
+    """Foldery, które ``mkdir(parents=True)`` utworzy - od najgłębszego."""
+    missing: list[Path] = []
+    for candidate in (folder, *folder.parents):
+        if candidate.exists():
+            break
+        missing.append(candidate)
+    return missing
+
+
+def _remove_empty(folders: Sequence[Path]) -> None:
+    """Usuwa puste foldery utworzone dla nieudanego importu."""
+    for candidate in folders:
+        try:
+            candidate.rmdir()
+        except OSError:
+            return  # niepusty albo już usunięty - wyżej też zostaje
 
 
 def _audio_members(
     archive: zipfile.ZipFile,
-) -> tuple[list[zipfile.ZipInfo], list[str]]:
-    """Nagrania w archiwum (po kolei) i nazwy pominiętych plików.
+) -> tuple[list[zipfile.ZipInfo], list[str], list[str]]:
+    """Nagrania w archiwum (po kolei), pominięte pliki i niebezpieczne wpisy.
 
     Pomija katalogi, pliki ukryte i systemowe (``__MACOSX``, ``.DS_Store``)
-    bez wymieniania ich - użytkownik ich nie widzi w archiwum.
+    bez wymieniania ich - użytkownik ich nie widzi w archiwum. Wpisy ze
+    ścieżką wychodzącą poza archiwum (``../``) są wymieniane osobno.
     """
     members: list[zipfile.ZipInfo] = []
     skipped: list[str] = []
+    unsafe: list[str] = []
     for info in archive.infolist():
-        parts = PurePosixPath(info.filename.replace("\\", "/")).parts
+        path = PurePosixPath(info.filename.replace("\\", "/"))
+        parts = path.parts
         if info.is_dir() or not parts:
+            continue
+        if ".." in parts:
+            unsafe.append(info.filename)
             continue
         if any(part.startswith(".") or part == "__MACOSX" for part in parts):
             continue
@@ -222,7 +255,7 @@ def _audio_members(
         else:
             skipped.append(parts[-1])
     members.sort(key=lambda info: natural_key(Path(info.filename)))
-    return members, skipped
+    return members, skipped, unsafe
 
 
 def _check_space(members: Sequence[zipfile.ZipInfo], folder: Path) -> None:

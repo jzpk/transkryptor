@@ -226,14 +226,21 @@ class SeriesController(QObject):
                 folder=result.folder.name,
             )
         )
-        if result.skipped:
-            QMessageBox.information(
-                self._window,
-                tr("series.import.skipped.title"),
-                tr("series.import.skipped.text", files="\n".join(result.skipped)),
-            )
+        self._report_skipped(result.skipped, result.unsafe)
         self._report_unreadable(result.unreadable)
         self._open_first(list(result.recordings))
+
+    def _report_skipped(self, skipped: Sequence[str], unsafe: Sequence[str]) -> None:
+        """Pominięte pliki archiwum: nie-nagrania i wpisy spoza archiwum."""
+        parts = []
+        if skipped:
+            parts.append(tr("series.import.skipped.text", files="\n".join(skipped)))
+        if unsafe:
+            parts.append(tr("series.import.skipped.unsafe", files="\n".join(unsafe)))
+        if parts:
+            QMessageBox.information(
+                self._window, tr("series.import.skipped.title"), "\n\n".join(parts)
+            )
 
     def folder_dialog(self) -> bool:
         """„Otwórz folder nagrań…”: pierwsze nagranie bez projektu."""

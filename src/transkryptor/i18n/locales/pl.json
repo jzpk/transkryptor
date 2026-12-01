@@ -1545,6 +1545,7 @@
   "series.import.error": "Nie udało się zaimportować serii nagrań",
   "series.import.skipped.title": "Pominięte pliki",
   "series.import.skipped.text": "Te pliki z archiwum nie są nagraniami w obsługiwanym formacie i zostały pominięte:\n{files}",
+  "series.import.skipped.unsafe": "Te wpisy archiwum wskazują miejsce poza folderem serii (np. „../”) i dla bezpieczeństwa zostały pominięte:\n{files}",
   "series.unreadable.title": "Uszkodzone nagrania",
   "series.unreadable.text": "Nie da się odczytać dźwięku z tych plików (są puste, uszkodzone albo nie są nagraniami). Nie liczą się do serii i nie są otwierane:\n{files}",
   "series.open_folder": "Otwórz folder nagrań…",
