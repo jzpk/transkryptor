@@ -27,7 +27,7 @@ from typing import Any
 from transkryptor.document.metadata import decode_fields
 from transkryptor.errors import ProfileError
 from transkryptor.fileio import write_atomic
-from transkryptor.i18n import tr
+from transkryptor.i18n import all_translations, tr
 from transkryptor.notation.ellipsis import DEFAULT_ELLIPSIS_STYLE, EllipsisStyle
 from transkryptor.notation.regions import region_keys
 from transkryptor.settings import (
@@ -143,6 +143,18 @@ def apply_profile(profile: NotationProfile, settings: Settings) -> Settings:
 def normalized_name(name: str) -> str:
     """Nazwa profilu bez zbędnych odstępów, przycięta do ``NAME_MAX_LENGTH``."""
     return " ".join(name.split())[:NAME_MAX_LENGTH]
+
+
+def display_name(name: str) -> str:
+    """Nazwa profilu do pokazania: profil domyślny w języku interfejsu.
+
+    Profil domyślny dostaje nazwę w języku, w którym powstał (np.
+    „Domyślny”); po zmianie języka nazwa pliku zostaje, a pokazuje się
+    tłumaczenie.
+    """
+    if name in all_translations("profiles.default_name"):
+        return tr("profiles.default_name")
+    return name
 
 
 def unique_name(name: str, taken: set[str] | list[str] | tuple[str, ...]) -> str:

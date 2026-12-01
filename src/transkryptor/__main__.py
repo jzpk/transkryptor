@@ -219,6 +219,33 @@ def install_qt_translations(app, language: str | None = None) -> bool:
     return loaded
 
 
+class _HelpFormatter(argparse.HelpFormatter):
+    """Nagłówek „usage:” w języku interfejsu (argparse ma go po angielsku)."""
+
+    def add_usage(self, usage, actions, groups, prefix=None):  # API argparse
+        super().add_usage(usage, actions, groups, prefix or f"{tr('cli.usage')} ")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Argumenty wiersza poleceń z pomocą w języku interfejsu."""
+    parser = argparse.ArgumentParser(
+        prog="transkryptor",
+        description=tr("cli.description"),
+        formatter_class=_HelpFormatter,
+        add_help=False,
+    )
+    options = parser.add_argument_group(tr("cli.options"))
+    options.add_argument("-h", "--help", action="help", help=tr("cli.help"))
+    options.add_argument(
+        "--version",
+        action="version",
+        version=f"Transkryptor {__version__}",
+        help=tr("cli.version"),
+    )
+    options.add_argument("--self-test", action="store_true", help=tr("cli.self_test"))
+    return parser
+
+
 def main(argv: list[str] | None = None) -> int:
     # Proces roboczy ASR (``asr/worker.py``) w wydaniu PyInstaller startuje
     # z tego samego pliku wykonywalnego - freeze_support go obsługuje i kończy.
@@ -227,19 +254,7 @@ def main(argv: list[str] | None = None) -> int:
     # powstaną wątki (fileio.process_umask).
     fileio.remember_umask()
     configure_language()
-    parser = argparse.ArgumentParser(
-        prog="transkryptor",
-        description=tr("cli.description"),
-    )
-    parser.add_argument(
-        "--version", action="version", version=f"Transkryptor {__version__}"
-    )
-    parser.add_argument(
-        "--self-test",
-        action="store_true",
-        help=tr("cli.self_test"),
-    )
-    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    args = build_parser().parse_args(sys.argv[1:] if argv is None else argv)
 
     if args.self_test:
         return self_test()

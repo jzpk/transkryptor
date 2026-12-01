@@ -264,3 +264,16 @@ class TestAccessibilitySettings:
     )
     def test_out_of_range_falls_back(self, key: str, value: int) -> None:
         assert from_mapping({key: value}) == Settings()
+
+
+def test_default_profile_name_follows_the_interface_language() -> None:
+    from transkryptor import i18n
+    from transkryptor.profiles import display_name
+
+    try:
+        i18n.set_language(i18n.ENGLISH)
+        assert display_name("Domyślny") == "Default"
+        assert display_name("Gwara") == "Gwara"
+    finally:
+        i18n.set_language(i18n.POLISH)
+    assert display_name("Default") == "Domyślny"

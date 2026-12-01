@@ -31,6 +31,7 @@ from transkryptor.profiles import (
     ProfileLibrary,
     apply_profile,
     capture,
+    display_name,
     read_profile,
     unique_name,
     write_profile,
@@ -89,7 +90,9 @@ class ProfileController(QObject):
         self.switcher.blockSignals(True)
         self.switcher.clear()
         for name in self.names():
-            self.switcher.addItem(tr("profiles.switcher.item", name=name), name)
+            self.switcher.addItem(
+                tr("profiles.switcher.item", name=display_name(name)), name
+            )
         self.switcher.setCurrentIndex(max(self.switcher.findData(self.active), 0))
         self.switcher.blockSignals(False)
 
@@ -144,7 +147,9 @@ class ProfileController(QObject):
             self.library.save(profile)
         except AppError as error:
             logger.warning("Notation profile could not be saved: %s", error)
-            self._show_status(tr("profiles.status.save_error", name=profile.name))
+            self._show_status(
+                tr("profiles.status.save_error", name=display_name(profile.name))
+            )
             return
         self._saved = profile
 
@@ -161,7 +166,7 @@ class ProfileController(QObject):
         self.sync()
         profile = self.library.load(name)
         if profile is None:
-            self._show_status(tr("profiles.status.missing", name=name))
+            self._show_status(tr("profiles.status.missing", name=display_name(name)))
             self._refresh_switcher()
             return False
         rules = parse_rules(
@@ -183,7 +188,7 @@ class ProfileController(QObject):
             self._switching = False
         self._saved = profile
         self.profiles_changed.emit()
-        self._show_status(tr("profiles.status.switched", name=name))
+        self._show_status(tr("profiles.status.switched", name=display_name(name)))
         return True
 
     def save_settings(self, settings: Settings) -> None:
@@ -201,11 +206,15 @@ class ProfileController(QObject):
             return
         if name not in self.names():
             self._show_status(
-                tr("profiles.status.project_missing", name=name, active=self.active)
+                tr(
+                    "profiles.status.project_missing",
+                    name=display_name(name),
+                    active=display_name(self.active),
+                )
             )
             return
         if self.switch_to(name):
-            self._show_status(tr("profiles.status.project", name=name))
+            self._show_status(tr("profiles.status.project", name=display_name(name)))
 
     # --- operacje na bibliotece (zakładka „Profile”) ---------------------
 
