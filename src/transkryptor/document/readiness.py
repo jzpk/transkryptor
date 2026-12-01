@@ -19,6 +19,7 @@ from transkryptor.document.comments import Comment
 from transkryptor.document.metadata import MetadataField, enabled_fields
 from transkryptor.document.metadata_values import value_problem
 from transkryptor.document.speakers import paragraph_spans
+from transkryptor.i18n import tr
 from transkryptor.notation.validator import NotationWarning
 
 WARNINGS = "warnings"
@@ -78,7 +79,7 @@ def build_report(
         for start, end in sorted(uncertain)
     )
     issues.extend(
-        Issue(COMMENTS, comment.text, comment.start, comment.end)
+        Issue(COMMENTS, _comment_label(comment), comment.start, comment.end)
         for comment in sorted(comments, key=lambda c: (c.start, c.end))
         if not comment.resolved
     )
@@ -90,6 +91,13 @@ def build_report(
         )
     issues.extend(_metadata_issues(metadata or {}, fields))
     return ReadinessReport(tuple(issues))
+
+
+def _comment_label(comment: Comment) -> str:
+    """Treść komentarza; przy usuniętym fragmencie - z cytatem i oznaczeniem."""
+    if comment.is_point and comment.quote:
+        return tr("readiness.comment.removed", text=comment.text, quote=comment.quote)
+    return comment.text
 
 
 def _metadata_issues(
