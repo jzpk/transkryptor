@@ -33,6 +33,7 @@ from transkryptor.document.progress import (
     project_stats,
 )
 from transkryptor.document.speakers import informant_spans, legend
+from transkryptor.document.words import count_words
 from transkryptor.errors import ExportError
 from transkryptor.i18n import tr
 
@@ -103,7 +104,7 @@ def catalog_table(
         }
         uses_speakers = bool(state.paragraph_speakers)
         informant_words = sum(
-            len(state.text[start:end].split())
+            count_words(state.text[start:end])
             for start, end in informant_spans(
                 state.text, state.paragraph_speakers, state.speakers
             )

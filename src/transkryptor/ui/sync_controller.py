@@ -10,8 +10,7 @@ Obsługuje:
 - podświetlenie segmentu odpowiadającego pozycji odtwarzania (warstwa
   ``ACTIVE_LAYER``, najwyżej co ``HIGHLIGHT_INTERVAL_MS``) i opcjonalne
   przewijanie edytora za odtwarzaniem;
-- ręczne znaczniki czasu (punkty rysowane w tekście, bez wpływu na tekst
-  i eksport DOCX);
+- ręczne znaczniki czasu (punkty w tekście, bez wpływu na tekst i DOCX);
 - niepewne słowa ASR: kropkowane podkreślenie (``UNCERTAIN_LAYER``) słów
   o pewności poniżej progu z ustawień, w widocznej części tekstu; poprawione
   słowo traci podkreślenie. Skróty „następne/poprzednie niepewne słowo”
@@ -49,9 +48,10 @@ from transkryptor.ui.highlights import (
     dotted_underline,
 )
 from transkryptor.ui.navigation import step
-from transkryptor.ui.player_bar import PlayerBar, format_ms
+from transkryptor.ui.player_bar import PlayerBar
 from transkryptor.ui.positions import PositionMap
 from transkryptor.ui.theme import tokens
+from transkryptor.ui.time_format import format_ms
 
 # Podświetlenie aktywnego segmentu: najwyżej raz na tyle ms (PERF).
 HIGHLIGHT_INTERVAL_MS = 150

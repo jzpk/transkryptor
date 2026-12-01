@@ -20,10 +20,11 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from transkryptor.document.anchors import Anchor
-from transkryptor.document.coverage import transcription_gaps
+from transkryptor.document.coverage import MIN_GAP_MS, transcription_gaps
 from transkryptor.document.project.model import ProjectState
 from transkryptor.document.speakers import paragraph_spans
 from transkryptor.document.verification import normalized
+from transkryptor.document.words import count_words
 from transkryptor.i18n import tr
 
 Range = tuple[int, int]
@@ -58,7 +59,7 @@ def words_by_speaker(state: ProjectState) -> tuple[tuple[str, int], ...]:
     labels = {s.key: f"{s.key} ({s.description})" for s in state.speakers}
     counts: dict[str, int] = {}
     for index, (start, end) in enumerate(paragraph_spans(state.text)):
-        words = len(state.text[start:end].split())
+        words = count_words(state.text[start:end])
         if not words:
             continue
         key = state.paragraph_speakers.get(index)
@@ -181,7 +182,7 @@ def stats_rows(stats: ProjectStats) -> Sequence[tuple[str, str | int]]:
         ),
         (tr("stats.transcribed"), format_percent(stats.transcribed_ratio)),
         (tr("stats.transcribed_time"), format_duration(stats.transcribed_ms // 1000)),
-        (tr("stats.gaps"), format_gaps(stats.gaps)),
+        (tr("stats.gaps", seconds=MIN_GAP_MS // 1000), format_gaps(stats.gaps)),
         (tr("stats.verified"), format_percent(stats.verified_ratio)),
         (tr("stats.verified_time"), format_duration(stats.verified_ms // 1000)),
         (tr("stats.work_time"), format_duration(stats.work_seconds)),

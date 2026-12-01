@@ -12,6 +12,7 @@ import argparse
 import logging
 import multiprocessing
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from transkryptor import __version__, diagnostics, fileio
@@ -219,6 +220,35 @@ def install_qt_translations(app, language: str | None = None) -> bool:
     return loaded
 
 
+class _HelpFormatter(argparse.HelpFormatter):
+    """Nagłówek „usage:” w języku interfejsu (argparse ma go po angielsku)."""
+
+    def add_usage(self, usage, actions, groups, prefix=None):  # API argparse
+        super().add_usage(usage, actions, groups, prefix or f"{tr('cli.usage')} ")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Argumenty wiersza poleceń z pomocą w języku interfejsu."""
+    parser = argparse.ArgumentParser(
+        prog="transkryptor",
+        description=tr("cli.description"),
+        formatter_class=_HelpFormatter,
+        add_help=False,
+    )
+    options = parser.add_argument_group(tr("cli.options"))
+    options.add_argument("-h", "--help", action="help", help=tr("cli.help"))
+    options.add_argument(
+        "--version",
+        action="version",
+        version=f"Transkryptor {__version__}",
+        help=tr("cli.version"),
+    )
+    options.add_argument("--self-test", action="store_true", help=tr("cli.self_test"))
+    files = parser.add_argument_group(tr("cli.arguments"))
+    files.add_argument("paths", nargs="*", metavar=tr("cli.file"), help=tr("cli.files"))
+    return parser
+
+
 def main(argv: list[str] | None = None) -> int:
     # Proces roboczy ASR (``asr/worker.py``) w wydaniu PyInstaller startuje
     # z tego samego pliku wykonywalnego - freeze_support go obsługuje i kończy.
@@ -227,19 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     # powstaną wątki (fileio.process_umask).
     fileio.remember_umask()
     configure_language()
-    parser = argparse.ArgumentParser(
-        prog="transkryptor",
-        description=tr("cli.description"),
-    )
-    parser.add_argument(
-        "--version", action="version", version=f"Transkryptor {__version__}"
-    )
-    parser.add_argument(
-        "--self-test",
-        action="store_true",
-        help=tr("cli.self_test"),
-    )
-    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    args = build_parser().parse_args(sys.argv[1:] if argv is None else argv)
 
     if args.self_test:
         return self_test()
@@ -257,24 +275,27 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("transkryptor")
     app.setApplicationDisplayName("Transkryptor")
     app.setApplicationVersion(__version__)
+    # Nazwa pliku .desktop - portal pulpitu (Wayland, Flatpak) rozpoznaje aplikację.
+    app.setDesktopFileName(app.applicationName())
     install_qt_translations(app)
     apply_theme(app)
     log_qt_environment(app)
     # Odwołanie trzyma okno przy życiu do końca pętli zdarzeń.
-    window = open_main_window(app)
+    window = open_main_window(app, [Path(path) for path in args.paths])
     code = app.exec()
     del window
     logger.info("Session ended (exit code %d)", code)
     return code
 
 
-def open_main_window(app):
+def open_main_window(app, paths: Sequence[Path] = ()):
     """Ekran startowy ze sprawdzaniem aktualizacji, potem okno główne.
 
     Okno powstaje, gdy ekran sprawdza aktualizacje. Po zakończeniu albo
     „Pomiń” sprawdzenie przejmuje kontroler aktualizacji okna, który
     proponuje pobranie nowej wersji - pobiera ją dopiero na polecenie.
     """
+    from transkryptor.ui.launch_file import open_launch_file
     from transkryptor.ui.main_window import MainWindow
     from transkryptor.ui.startup_screen import StartupScreen
     from transkryptor.ui.update_controller import UpdateThread
@@ -294,6 +315,9 @@ def open_main_window(app):
     # ostrzeżenie o luce z wyniku sprawdzenia, na końcu samouczek.
     window.notices.post(window.session.offer_recovery)
     window.notices.post(window.report_rule_errors)
+    if paths:
+        # Jeden plik naraz - okno ma jedną transkrypcję (pozostałe pomija).
+        window.notices.post(lambda: open_launch_file(window, paths[0]))
     window.updates.adopt(thread)
     window.notices.post(window.tutorials.start_first_run)
     window.show()

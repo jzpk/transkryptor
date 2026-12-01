@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 
 from transkryptor.corpus.concordance import Hit
 from transkryptor.i18n import tr
-from transkryptor.ui.player_bar import format_ms
+from transkryptor.ui.time_format import format_ms
 
 
 class HitTable(QTableWidget):

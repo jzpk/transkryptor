@@ -28,13 +28,42 @@ def record_save_dialog(monkeypatch, answer: Path | None) -> list[str]:
     return proposed
 
 
-def test_default_folder_is_created_on_first_save(window, monkeypatch) -> None:
-    default = save_location.default_save_dir()
-    proposed = record_save_dialog(monkeypatch, None)
+def fresh_default(monkeypatch, tmp_path: Path) -> Path:
+    """Folder domyślny, którego jeszcze nie ma (w osobnych „Dokumentach”)."""
+    (tmp_path / "documents").mkdir()
+    default = tmp_path / "documents" / "Transkryptor"
+    monkeypatch.setattr(save_location, "default_save_dir", lambda: default)
+    return default
+
+
+def test_default_folder_is_offered_and_kept_after_saving_in_it(
+    window, monkeypatch, tmp_path
+) -> None:
+    default = fresh_default(monkeypatch, tmp_path)
+    seen: list[bool] = []
+
+    def fake(_parent, _title, path, *_args, **_kwargs):
+        seen.append(Path(path).parent.is_dir())
+        assert Path(path).parent == default
+        return str(default / "wywiad.transkr"), ""
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(fake))
     window.editor.setPlainText("tekst")
     window.session.save_project_as()
-    assert default.is_dir()
+    assert seen == [True]
+    assert (default / "wywiad.transkr").is_file()
+
+
+def test_default_folder_is_not_left_empty(window, monkeypatch, tmp_path) -> None:
+    default = fresh_default(monkeypatch, tmp_path)
+    proposed = record_save_dialog(monkeypatch, None)  # anulowano
+    window.editor.setPlainText("tekst")
+    window.session.save_project_as()
     assert Path(proposed[0]).parent == default
+    assert not default.exists()
+    record_save_dialog(monkeypatch, tmp_path / "gdzie-indziej.transkr")
+    window.session.save_project_as()
+    assert not default.exists()
 
 
 def test_export_goes_next_to_saved_project(window, monkeypatch, tmp_path) -> None:
@@ -104,3 +133,16 @@ def test_settings_page_round_trips_save_folder(window, tmp_path) -> None:
     dialog = SettingsDialog(custom, window)
     assert dialog.project_page.save_dir_edit.text() == str(tmp_path)
     assert dialog.settings() == custom
+
+
+def test_read_only_folder_is_not_remembered(window, monkeypatch, tmp_path) -> None:
+    locked = tmp_path / "tylko-odczyt"
+    locked.mkdir()
+    locked.chmod(0o555)
+    try:
+        record_save_dialog(monkeypatch, locked / "wywiad.transkr")
+        window.editor.setPlainText("tekst")
+        window.session.save_project_as()
+        assert window.settings_store.current.project.save_dir != str(locked)
+    finally:
+        locked.chmod(0o755)

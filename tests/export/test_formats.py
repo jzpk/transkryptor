@@ -305,3 +305,13 @@ def test_registry() -> None:
     assert {"odt", "pdf", "txt", "eaf", "textgrid", "srt", "vtt"} <= set(keys)
     assert exporter_by_key("nieznany").key == "docx"
     assert all(e.timed for e in EXPORTERS if e.key in {"eaf", "textgrid", "srt", "vtt"})
+
+
+def test_save_dialog_texts_are_short_and_without_double_parentheses() -> None:
+    from transkryptor.export.registry import exporter_by_key
+
+    odt = exporter_by_key("odt")
+    assert odt.short_name == "ODT"
+    assert odt.file_filter == "Dokumenty ODT (*.odt)"
+    assert exporter_by_key("docx").file_filter == "Dokumenty DOCX (*.docx)"
+    assert exporter_by_key("txt").file_filter.count("(") == 1

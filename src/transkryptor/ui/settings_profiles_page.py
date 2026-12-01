@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 
 from transkryptor.errors import AppError
 from transkryptor.i18n import tr
-from transkryptor.profiles import PROFILE_SUFFIX
+from transkryptor.profiles import PROFILE_SUFFIX, display_name
 from transkryptor.settings import Settings
 from transkryptor.ui.messages import show_error
 from transkryptor.ui.theme import set_props
@@ -152,10 +152,11 @@ class ProfilesPage(QWidget):
         self.profiles_list.clear()
         names = self._actions.names() if self._actions is not None else []
         for name in names:
+            shown = display_name(name)
             text = (
-                tr("settings.profiles.active_item", name=name)
+                tr("settings.profiles.active_item", name=shown)
                 if name == self._active
-                else name
+                else shown
             )
             item = QListWidgetItem(text)
             item.setData(Qt.ItemDataRole.UserRole, name)
@@ -257,7 +258,7 @@ class ProfilesPage(QWidget):
         answer = QMessageBox.question(
             self,
             tr("settings.profiles.delete_title"),
-            tr("settings.profiles.delete_question", name=name),
+            tr("settings.profiles.delete_question", name=display_name(name)),
         )
         if answer == QMessageBox.StandardButton.Yes:
             self.delete_profile(name)

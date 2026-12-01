@@ -148,6 +148,35 @@ class TestReplace:
         assert window.search.replace_all() == 0
         assert window.editor.toPlainText() == "som"
 
+    def test_regex_replacement_inserts_groups(self, window) -> None:
+        window.editor.setPlainText("Ala ma kota i kot")
+        window.search_actions["replace"].trigger()
+        window.search_bar.regex_check.setChecked(True)
+        window.search_bar.replace_edit.setText(r"\1X^n")
+        window.search_bar.find_edit.setText("k(o)t")
+        window.search.refresh()
+        assert window.search_bar.preview_label.text().endswith(r"\1X<sup>n</sup>")
+        assert window.search.replace_all() == 2
+        assert window.editor.toPlainText() == "Ala ma oXna i oXn"
+        assert superscript_text(window) == ["n", "n"]
+
+    def test_missing_group_shows_error(self, window) -> None:
+        window.editor.setPlainText("kot")
+        window.search_actions["replace"].trigger()
+        window.search_bar.regex_check.setChecked(True)
+        window.search_bar.replace_edit.setText(r"\2")
+        window.search_bar.find_edit.setText("k(o)t")
+        window.search.refresh()
+        assert "grupy nr 2" in window.search_bar.error_label.text()
+        assert window.search.replace_all() == 0
+        assert window.editor.toPlainText() == "kot"
+
+    def test_backslash_digit_is_literal_without_regex(self, window) -> None:
+        window.editor.setPlainText("kot")
+        search_for(window, "kot", replace=r"\1")
+        assert window.search.replace_all() == 1
+        assert window.editor.toPlainText() == r"\1"
+
 
 class TestErrorsAndLock:
     def test_acc27_invalid_regex(self, window) -> None:

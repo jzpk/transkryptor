@@ -54,6 +54,27 @@ def test_desktop_entry_is_valid_for_menus(tmp_path) -> None:
     assert "X-AppImage-Version=1.2.3" in entry
 
 
+def test_desktop_entry_opens_files_from_the_file_manager() -> None:
+    entry = linux.desktop_entry("1.2.3")
+    assert "Exec=transkryptor %F" in entry
+    (mime_line,) = [line for line in entry.splitlines() if line.startswith("MimeType=")]
+    assert linux.PROJECT_MIME in mime_line and linux.PACK_MIME in mime_line
+    assert "audio/mpeg" in mime_line and mime_line.endswith(";")
+
+
+def test_project_and_pack_file_types_are_defined(dist_dir, tmp_path) -> None:
+    import xml.etree.ElementTree as ElementTree
+
+    appdir = linux.build_appdir(dist_dir, tmp_path / "Transkryptor.AppDir")
+    package = appdir / "usr" / "share" / "mime" / "packages" / "transkryptor.xml"
+    globs = [
+        element.get("pattern")
+        for element in ElementTree.parse(package).iter()
+        if element.tag.endswith("glob")
+    ]
+    assert globs == ["*.transkr", "*.tkpack"]
+
+
 def test_desktop_entry_is_also_installed_in_usr_share(dist_dir, tmp_path) -> None:
     appdir = linux.build_appdir(dist_dir, tmp_path / "Transkryptor.AppDir")
     installed = appdir / "usr" / "share" / "applications" / "transkryptor.desktop"

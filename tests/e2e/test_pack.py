@@ -14,8 +14,9 @@ from pathlib import Path
 import pytest
 from docx import Document as DocxDocument
 from PySide6.QtCore import QSettings
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtWidgets import QFileDialog, QMessageBox, QPushButton
 
+from transkryptor.i18n import tr
 from transkryptor.notation.rules import PhoneticRule
 from transkryptor.settings import Snippet, encode_snippets
 from transkryptor.ui import rules_store, save_location
@@ -60,6 +61,8 @@ def transcriber_window(qtbot, add_window, tmp_path) -> MainWindow:
 
 def export_pack(window: MainWindow, monkeypatch, target: Path, audio: bool) -> None:
     def accept(dialog: PackExportDialog) -> int:
+        texts = [button.text() for button in dialog.findChildren(QPushButton)]
+        assert tr("pack.export.save") in texts
         dialog.audio_check.setChecked(audio)
         return int(PackExportDialog.DialogCode.Accepted)
 

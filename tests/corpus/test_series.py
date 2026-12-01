@@ -162,11 +162,17 @@ class TestExtract:
         assert [p.name for p in result.extracted] == ["a (2).mp3"]
 
     def test_unsafe_names_stay_inside_folder(self, tmp_path: Path) -> None:
-        archive = _zip(tmp_path / "s.zip", {"../../evil.mp3": b"e", "/abs.mp3": b"a"})
+        archive = _zip(
+            tmp_path / "s.zip",
+            {"../../evil.mp3": b"e", "/abs.mp3": recording_bytes()},
+        )
         folder = tmp_path / "out"
         result = extract_series(archive, folder)
         assert all(path.parent == folder for path in result.recordings)
+        assert [path.name for path in result.recordings] == ["abs.mp3"]
+        assert result.unsafe == ("../../evil.mp3",)
         assert not (tmp_path / "evil.mp3").exists()
+        assert not (folder / "evil.mp3").exists()
 
     def test_archive_without_recordings(self, tmp_path: Path) -> None:
         archive = _zip(tmp_path / "s.zip", {"a.txt": b"x"})
@@ -176,8 +182,18 @@ class TestExtract:
     def test_broken_archive(self, tmp_path: Path) -> None:
         archive = tmp_path / "s.zip"
         archive.write_bytes(b"not a zip")
+        with pytest.raises(ProjectError) as exc_info:
+            extract_series(archive, tmp_path / "cel" / "s")
+        assert not (tmp_path / "cel").exists()
+        assert "nie jest archiwum ZIP" in exc_info.value.user_message
+        assert "zip" in exc_info.value.details
+
+    def test_failed_import_keeps_existing_folder(self, tmp_path: Path) -> None:
+        archive = _zip(tmp_path / "s.zip", {"a.txt": b"x"})
+        (tmp_path / "s").mkdir()
         with pytest.raises(ProjectError):
             extract_series(archive, tmp_path / "s")
+        assert (tmp_path / "s").is_dir()
 
 
 def _recorder(seen: list[ExtractStatus]):

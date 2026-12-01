@@ -276,10 +276,10 @@ def _handle_message(
     elif kind == "cancelled":
         raise TranscriptionCancelled()
     elif kind == "error":
-        name, user_message, retry_hint, details = payload
-        logger.error("ASR worker reported %s:\n%s", name, details)
+        name, user_message, retry_hint, details, trace = payload
+        logger.error("ASR worker reported %s:\n%s", name, trace)
         raise _ERRORS.get(name, TranscriptionError)(
-            user_message=user_message, retry_hint=retry_hint
+            user_message=user_message, retry_hint=retry_hint, details=details
         )
     return None
 
@@ -402,6 +402,7 @@ def _transcribe_request(
             type(error).__name__,
             error.user_message,
             error.retry_hint,
+            error.details,
             diagnostics.format_exception(error),
         )
     except Exception as error:  # noqa: BLE001 - błąd zgłaszany rodzicowi
@@ -410,6 +411,7 @@ def _transcribe_request(
             "TranscriptionError",
             app_error.user_message,
             app_error.retry_hint,
+            app_error.details,
             diagnostics.format_exception(error),
         )
     return "done", result

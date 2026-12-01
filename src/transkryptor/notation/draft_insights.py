@@ -33,6 +33,7 @@ import regex
 from transkryptor.asr.abbreviations import ABBREVIATIONS
 from transkryptor.document.diff import Version
 from transkryptor.document.speakers import paragraph_spans
+from transkryptor.document.words import count_words
 from transkryptor.notation.learning import (
     MIN_REPEATS,
     Candidate,
@@ -300,7 +301,7 @@ def extract_edits(baseline: Version, current: Version, speakers: bool = True) ->
     collector = _Collector(baseline, current)
     collector.compare(speakers)
     return Edits(
-        len(_WORD_RE.findall(baseline.text)),
+        count_words(baseline.text),
         tuple(collector.corrections),
         tuple(collector.phrases),
         tuple(collector.added),

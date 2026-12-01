@@ -26,7 +26,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from transkryptor.document.metadata import MetadataField, enabled_fields
+from transkryptor.document.metadata import (
+    BIRTH_YEAR,
+    RECORDING_DATE,
+    MetadataField,
+    enabled_fields,
+)
+from transkryptor.document.metadata_values import value_problem
 from transkryptor.i18n import tr
 
 # Pary etykieta-pole w dwóch kolumnach: rozwinięta metryczka nie zabiera
@@ -106,16 +112,18 @@ class MetadataForm(QWidget):
             edit = QLineEdit()
             edit.setClearButtonEnabled(True)
             edit.setAccessibleName(metadata_field.display_label)
-            if metadata_field.personal:
-                edit.setToolTip(tr("metadata_form.personal_tooltip"))
-                edit.setAccessibleDescription(tr("metadata_form.personal_tooltip"))
+            edit.setPlaceholderText(PLACEHOLDERS.get(metadata_field.key, ""))
             edit.textChanged.connect(self._on_edited)
+            edit.textChanged.connect(
+                lambda _text, f=metadata_field, e=edit: _show_problem(f, e)
+            )
             caption = QLabel(f"{metadata_field.display_label}:")
             caption.setBuddy(edit)
             row, column = divmod(index, COLUMNS)
             self._grid.addWidget(caption, row, column * 2)
             self._grid.addWidget(edit, row, column * 2 + 1)
             self.edits[metadata_field.key] = edit
+            _show_problem(metadata_field, edit)
         self.set_values(values, emit=False)
 
     def values(self) -> dict[str, str]:
@@ -126,10 +134,12 @@ class MetadataForm(QWidget):
 
     def set_values(self, values: Mapping[str, str], emit: bool = False) -> None:
         self._hidden = {k: v for k, v in values.items() if k not in self.edits}
-        for key, edit in self.edits.items():
+        for metadata_field in self._fields:
+            edit = self.edits[metadata_field.key]
             edit.blockSignals(True)
-            edit.setText(values.get(key, ""))
+            edit.setText(values.get(metadata_field.key, ""))
             edit.blockSignals(False)
+            _show_problem(metadata_field, edit)
         self._update_summary()
         self.values_changed.emit()
         if emit:
@@ -210,3 +220,20 @@ class MetadataWidgets:
         self.date.setDate(parsed if parsed.isValid() else self.date.minimumDate())
         self.form.set_values(values)
         return parsed.isValid()
+
+
+# Przykład poprawnego zapisu w pustych polach z regułą (``metadata_values``).
+PLACEHOLDERS = {BIRTH_YEAR: "1934", RECORDING_DATE: "12.05.2024"}
+
+
+def _show_problem(metadata_field: MetadataField, edit: QLineEdit) -> None:
+    """Podpowiedź pola: niepoprawna wartość, a poza tym - dane osobowe."""
+    problem = value_problem(metadata_field.key, edit.text())
+    if problem is not None:
+        hint = tr("metadata_form.problem", problem=problem)
+    elif metadata_field.personal:
+        hint = tr("metadata_form.personal_tooltip")
+    else:
+        hint = ""
+    edit.setToolTip(hint)
+    edit.setAccessibleDescription(hint)

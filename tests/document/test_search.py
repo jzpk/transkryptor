@@ -11,6 +11,7 @@ from transkryptor.document.search import (
     SearchError,
     SearchOptions,
     compile_query,
+    expand_matches,
     find_all,
     parse_replacement,
 )
@@ -89,6 +90,34 @@ class TestReplacement:
     def test_backslash_alone_is_literal(self) -> None:
         assert parse_replacement("a\\b") == ParsedReplacement("a\\b", ())
 
+    def test_group_references_only_with_regex(self) -> None:
+        assert parse_replacement(r"\1x") == ParsedReplacement(r"\1x", ())
+        assert parse_replacement(r"\1x\\2", groups=True) == ParsedReplacement(
+            "x\\2", (), ((0, 1),)
+        )
+
+    def test_expand_moves_superscript(self) -> None:
+        parsed = parse_replacement(r"\1^n\2", groups=True)
+        assert parsed.expand(lambda number: "ab" if number == 1 else "c") == (
+            ParsedReplacement("abnc", ((2, 3),))
+        )
+
+    def test_expand_matches_uses_each_match(self) -> None:
+        pattern = compile_query("k(o|a)t", SearchOptions(regex=True))
+        text = "kot kat"
+        found = find_all(text, pattern)
+        parsed = parse_replacement(r"<\1>", groups=True)
+        assert [r.text for r in expand_matches(text, pattern, found, parsed)] == [
+            "<o>",
+            "<a>",
+        ]
+
+    def test_expand_matches_rejects_missing_group(self) -> None:
+        pattern = compile_query("kot", SearchOptions(regex=True))
+        parsed = parse_replacement(r"\1", groups=True)
+        with pytest.raises(SearchError):
+            expand_matches("kot", pattern, [(0, 3)], parsed)
+
 
 class TestCatastrophicPatterns:
     """SEC-03: wzorzec z katastrofalnym nawrotem nie zawiesza wyszukiwania."""
@@ -114,3 +143,14 @@ class TestCatastrophicPatterns:
 
     def test_lookbehind_sees_text_before_search_position(self) -> None:
         assert spans("xab ab", "ab", whole_words=True) == [(4, 6)]
+
+
+@pytest.mark.parametrize(
+    ("query", "reason"),
+    [("(tak", "brakuje nawiasu zamykającego"), ("*a", "znak powtórzenia")],
+)
+def test_regex_errors_are_translated(query: str, reason: str) -> None:
+    with pytest.raises(SearchError) as exc_info:
+        compile_query(query, SearchOptions(regex=True))
+    assert reason in str(exc_info.value)
+    assert "missing" not in str(exc_info.value)

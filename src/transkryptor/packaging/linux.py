@@ -37,19 +37,61 @@ exec "$HERE/usr/lib/{BUNDLE_NAME}/{BUNDLE_NAME}" "$@"
 """
 
 
+# Własne typy plików programu: projekt i paczka (``usr/share/mime``).
+PROJECT_MIME = "application/x-transkryptor-project"
+PACK_MIME = "application/x-transkryptor-pack"
+# Nagrania, które program wczytuje (``audio/formats.py``) - „Otwórz za pomocą”.
+AUDIO_MIME_TYPES = (
+    "audio/mpeg",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/flac",
+    "audio/x-flac",
+    "audio/mp4",
+    "audio/x-m4a",
+    "audio/aac",
+    "audio/ogg",
+    "audio/x-vorbis+ogg",
+    "audio/x-opus+ogg",
+    "audio/x-ms-wma",
+)
+MIME_PACKAGE = f"""<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="{PROJECT_MIME}">
+    <comment>{APP_NAME} project</comment>
+    <comment xml:lang="pl">Projekt programu {APP_NAME}</comment>
+    <glob pattern="*.transkr"/>
+  </mime-type>
+  <mime-type type="{PACK_MIME}">
+    <comment>{APP_NAME} pack</comment>
+    <comment xml:lang="pl">Paczka programu {APP_NAME}</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.tkpack"/>
+  </mime-type>
+</mime-info>
+"""
+
+
 def desktop_entry(version: str = VERSION) -> str:
-    """Treść pliku ``.desktop`` wymaganego przez AppImage i menu systemowe."""
+    """Treść pliku ``.desktop`` wymaganego przez AppImage i menu systemowe.
+
+    ``%F`` przekazuje programowi pliki otwierane z menedżera plików, a
+    ``MimeType`` dodaje program do „Otwórz za pomocą” projektów, paczek
+    i nagrań.
+    """
+    mime_types = (PROJECT_MIME, PACK_MIME, *AUDIO_MIME_TYPES)
     return "\n".join(
         [
             "[Desktop Entry]",
             "Type=Application",
             f"Name={APP_NAME}",
             f"Comment={SUMMARY}",
-            f"Exec={APP_SLUG}",
+            f"Exec={APP_SLUG} %F",
             f"Icon={APP_SLUG}",
             "Terminal=false",
             "Categories=AudioVideo;Audio;Utility;",
             "Keywords=transkrypcja;fonetyka;ASR;audio;",
+            f"MimeType={';'.join(mime_types)};",
             f"X-AppImage-Version={version}",
             "",
         ]
@@ -86,6 +128,9 @@ def build_appdir(
     applications = appdir / "usr" / "share" / "applications"
     applications.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(appdir / desktop_name, applications / desktop_name)
+    mime = appdir / "usr" / "share" / "mime" / "packages"
+    mime.mkdir(parents=True, exist_ok=True)
+    (mime / f"{APP_SLUG}.xml").write_text(MIME_PACKAGE, encoding="utf-8")
 
     if icon.is_file():
         shutil.copyfile(icon, appdir / f"{APP_SLUG}.png")

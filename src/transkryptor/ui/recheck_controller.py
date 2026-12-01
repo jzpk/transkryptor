@@ -28,7 +28,7 @@ from transkryptor.asr.qa_layout import question_detector
 from transkryptor.asr.recheck import question_answer_speakers, style_suggestions
 from transkryptor.document.model import Document
 from transkryptor.document.speakers import INFORMANT, RESEARCHER
-from transkryptor.i18n import tr
+from transkryptor.i18n import tr, tr_plural
 from transkryptor.settings import AsrSettings
 from transkryptor.ui.asr_panel import AsrPanel
 from transkryptor.ui.draft_styler import DraftStyler
@@ -109,9 +109,9 @@ class RecheckController(QObject):
         answer = QMessageBox.question(
             self._editor.window(),
             tr("recheck.speakers.title"),
-            tr(
+            tr_plural(
                 "recheck.speakers.text",
-                count=len(speakers),
+                len(speakers),
                 questions=sum(key == question_key for key in speakers.values()),
                 question_key=question_key,
                 answer_key=answer_key,

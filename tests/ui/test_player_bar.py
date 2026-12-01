@@ -7,7 +7,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 
 from transkryptor.audio.player import AudioPlayer
-from transkryptor.ui.player_bar import PLAYBACK_RATES, PlayerBar, format_ms
+from transkryptor.ui.player_bar import PLAYBACK_RATES, PlayerBar
+from transkryptor.ui.time_format import format_ms
 
 SAMPLE_MP3 = "tests/fixtures/audio/sample.mp3"
 
@@ -86,8 +87,8 @@ from PySide6.QtGui import QKeySequence  # noqa: E402
 
 from transkryptor.settings import PlayerSettings, Settings  # noqa: E402
 from transkryptor.ui.main_window import MainWindow  # noqa: E402
-from transkryptor.ui.player_bar import format_loop  # noqa: E402
 from transkryptor.ui.shortcuts import PLAYER_ACTIONS  # noqa: E402
+from transkryptor.ui.time_format import format_loop  # noqa: E402
 
 CTRL = Qt.KeyboardModifier.ControlModifier
 SHIFT = Qt.KeyboardModifier.ShiftModifier
@@ -302,14 +303,17 @@ class TestLoopControls:
         assert player.loop_range is not None
         assert player.loop_range[0] == 0
 
-    def test_b_before_a_is_rejected(self, qtbot, player_bar) -> None:
+    def test_b_before_a_swaps_the_markers(self, qtbot, player_bar) -> None:
         bar, player = player_bar
         self._ready(qtbot, bar, player)
         self._at(qtbot, player, 10_000)
         bar.mark_a()
         self._at(qtbot, player, 5000)
         bar.mark_b()
-        assert "B" not in bar.loop_label.text()
+        start, end = bar.loop_points()
+        assert 4500 < start < 5500 and 9500 < end < 10_500
+        assert bar.loop_label.text().startswith("A 00:0")
+        assert "B 00:1" in bar.loop_label.text()
 
     def test_a_only_loops_to_end(self, qtbot, player_bar) -> None:
         bar, player = player_bar
@@ -345,3 +349,10 @@ class TestLoopControls:
         assert window.editor.toPlainText() == ""
         qtbot.keyClick(window.editor, Qt.Key.Key_L, CTRL | SHIFT)
         assert player.loop_range is None
+
+
+def test_length_below_a_second_is_not_zero() -> None:
+    from transkryptor.ui.time_format import format_length
+
+    assert format_length(200) == "< 00:01"
+    assert format_length(61_000) == "01:01"

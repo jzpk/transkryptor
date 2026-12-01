@@ -61,9 +61,12 @@ def test_stats_report_gaps_like_the_waveform() -> None:
     )
     stats = project_stats(state, "2026-11-01")
     assert stats.gaps == ((10_000, 30_000), (40_000, 60_000))
-    assert dict(stats_rows(stats))["Luki w transkrypcji"] == "2 (0:00:40)"
+    assert (
+        dict(stats_rows(stats))["Luki w transkrypcji (od 3 s, bez ciszy)"]
+        == "2 (0:00:40)"
+    )
     quiet = project_stats(state, "2026-11-01", silence=[(40_000, 60_000)])
     assert quiet.gaps == ((10_000, 30_000),)
     unknown = project_stats(ProjectState(text="a"), "2026-11-01")
     assert unknown.gaps is None
-    assert dict(stats_rows(unknown))["Luki w transkrypcji"] == "-"
+    assert dict(stats_rows(unknown))["Luki w transkrypcji (od 3 s, bez ciszy)"] == "-"

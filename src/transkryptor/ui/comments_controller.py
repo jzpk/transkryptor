@@ -269,6 +269,8 @@ class CommentsController(QObject):
             author=comment.author or tr("comments.anonymous"),
             text=short(comment.text),
         )
+        if not self.items[index].cursor.hasSelection():
+            message = f"{message} - {tr('comments.position.removed')}"
         if wrapped:
             message = f"{message} - {tr('sync.uncertain.wrapped')}"
         self._show_status(message)

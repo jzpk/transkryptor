@@ -21,6 +21,7 @@ from transkryptor.settings import (
     UI_SCALE_STEP_PCT,
     Settings,
 )
+from transkryptor.ui.fonts import text_font_family
 from transkryptor.ui.settings_pages import FormPage, select_data
 from transkryptor.ui.shortcuts import (
     ZOOM_IN_ID,
@@ -78,9 +79,7 @@ class AppearancePage(FormPage):
         self.default_font_check = QCheckBox(tr("settings.editor.default_font"))
         self.font_combo = QFontComboBox()
         self.font_combo.setAccessibleName(tr("settings.editor.font"))
-        self.default_font_check.toggled.connect(
-            lambda checked: self.font_combo.setEnabled(not checked)
-        )
+        self.default_font_check.toggled.connect(self._on_default_font)
         self.font_size_spin = QSpinBox()
         # Wartość 0 („Domyślny”) leży tuż pod zakresem rozmiarów.
         self.font_size_spin.setRange(FONT_SIZE_RANGE_PT[0] - 1, FONT_SIZE_RANGE_PT[1])
@@ -95,6 +94,9 @@ class AppearancePage(FormPage):
         for value, theme_label in theme_labels().items():
             self.theme_combo.addItem(theme_label, value)
         self.theme_combo.setToolTip(tr("settings.theme.tooltip"))
+        # Opis motywu wysokiego kontrastu - tylko gdy jest wybrany.
+        self.high_contrast_hint = _hint(tr("settings.theme.high_contrast.hint"))
+        self.theme_combo.currentIndexChanged.connect(self._update_theme_hint)
         self.theme_combo.setAccessibleName(tr("settings.theme"))
         self.language_combo = QComboBox()
         for code, language_label in language_labels().items():
@@ -116,7 +118,7 @@ class AppearancePage(FormPage):
         self.form.addRow(tr("settings.language"), self.language_combo)
         self.form.addRow(self.language_hint)
         self.form.addRow(tr("settings.theme"), self.theme_combo)
-        self.form.addRow(_hint(tr("settings.theme.high_contrast.hint")))
+        self.form.addRow(self.high_contrast_hint)
         self.form.addRow(tr("settings.ui_scale"), self.ui_scale_spin)
         self.form.addRow(self.ui_scale_hint)
         self.form.addRow(self.reduce_motion_check)
@@ -135,9 +137,10 @@ class AppearancePage(FormPage):
         self._update_restart_hints()
         editor = settings.editor
         self.default_font_check.setChecked(not editor.font_family)
-        self.font_combo.setEnabled(bool(editor.font_family))
+        self._on_default_font(not editor.font_family)
         if editor.font_family:
             self.font_combo.setCurrentFont(QFont(editor.font_family))
+        self._update_theme_hint()
         self.font_size_spin.setValue(
             editor.font_size_pt or self.font_size_spin.minimum()
         )
@@ -179,6 +182,17 @@ class AppearancePage(FormPage):
                 zoom_pct=self.zoom_spin.value(),
             ),
         )
+
+    def _on_default_font(self, default: bool) -> None:
+        """Przy czcionce domyślnej nieaktywne pole pokazuje ją (Charis SIL)."""
+        self.font_combo.setEnabled(not default)
+        family = text_font_family("") if default else ""
+        if family:
+            self.font_combo.setCurrentFont(QFont(family))
+
+    def _update_theme_hint(self) -> None:
+        selected = self.theme_combo.currentData() == THEME_HIGH_CONTRAST
+        self.high_contrast_hint.setVisible(selected)
 
     def _update_restart_hints(self) -> None:
         """Komunikaty o restarcie tylko po zmianie względem bieżących wartości."""

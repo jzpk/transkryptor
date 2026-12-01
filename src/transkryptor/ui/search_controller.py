@@ -25,6 +25,7 @@ from transkryptor.document.search import (
     ParsedReplacement,
     SearchError,
     compile_query,
+    expand_matches,
     find_all,
     parse_replacement,
     restrict_to,
@@ -67,6 +68,7 @@ class SearchController(QObject):
         self._matches: list[tuple[int, int]] = []
         self._current: int | None = None
         self._query_error: str | None = None
+        self._compiled: regex.Pattern[str] | None = None
 
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
@@ -172,6 +174,8 @@ class SearchController(QObject):
     def _on_query_changed(self) -> None:
         self._current = None
         self.refresh()
+        # Tryb wyrażeń regularnych zmienia znaczenie ``\\1`` w zamienniku.
+        self._update_preview()
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # API Qt
         if event.type() == QEvent.Type.Resize:
@@ -185,13 +189,14 @@ class SearchController(QObject):
     def _pattern(self) -> regex.Pattern[str] | None:
         query = self.bar.find_edit.text()
         self._query_error = None
+        self._compiled = None
         if not query:
             return None
         try:
-            return compile_query(query, self.bar.options())
+            self._compiled = compile_query(query, self.bar.options())
         except SearchError as error:
             self._query_error = str(error)
-            return None
+        return self._compiled
 
     def refresh(self) -> None:
         """Przelicza trafienia i podświetlenia (ACC-27: błąd → komunikat)."""
@@ -275,9 +280,18 @@ class SearchController(QObject):
 
     # --- zamiana ------------------------------------------------------------
 
+    def _parse_replacement(self) -> ParsedReplacement:
+        """Zamiennik z pola; w trybie wyrażeń regularnych z grupami (``\\1``)."""
+        groups = self.bar.options().regex
+        replacement = parse_replacement(self.bar.replace_edit.text(), groups)
+        pattern = self._compiled
+        if pattern is not None and replacement.max_group() > pattern.groups:
+            raise SearchError(tr("search.error.group", group=replacement.max_group()))
+        return replacement
+
     def _replacement(self) -> ParsedReplacement | None:
         try:
-            return parse_replacement(self.bar.replace_edit.text())
+            return self._parse_replacement()
         except SearchError:
             return None
 
@@ -285,13 +299,31 @@ class SearchController(QObject):
         if not self.bar.is_replace_mode():
             return None
         try:
-            parse_replacement(self.bar.replace_edit.text())
+            self._parse_replacement()
         except SearchError as error:
             return str(error)
         return None
 
+    def _replacements(
+        self, replacement: ParsedReplacement
+    ) -> list[ParsedReplacement] | None:
+        """Zamiennik każdego trafienia (z tekstem grup); błąd - w pasku."""
+        if self._compiled is None:
+            return None
+        try:
+            return expand_matches(
+                self.editor.plain_text(), self._compiled, self._matches, replacement
+            )
+        except SearchError as error:
+            self.bar.set_error(str(error))
+            return None
+
     def _update_preview(self) -> None:
-        self.bar.set_preview(self._replacement())
+        replacement = self._replacement()
+        if replacement is not None:
+            # Odwołania do grup podgląd pokazuje dosłownie (``\1``).
+            replacement = replacement.expand(lambda number: f"\\{number}")
+        self.bar.set_preview(replacement)
         self.bar.set_error(self._query_error or self._replacement_error())
 
     def replace_current(self) -> None:
@@ -304,6 +336,10 @@ class SearchController(QObject):
             self.find_next()
             return
         start, end = self._matches[self._current]
+        expanded = self._replacements(replacement)
+        if expanded is None:
+            return
+        replacement = expanded[self._current]
         cursor = self.editor.track_range(start, end)
         self.editor.apply_tracked_replacements(
             [(cursor, replacement.text, replacement.superscript_ranges)]
@@ -322,11 +358,14 @@ class SearchController(QObject):
         self.refresh()
         if replacement is None or not self._matches:
             return 0
+        expanded = self._replacements(replacement)
+        if expanded is None:
+            return 0
         cursors = [self.editor.track_range(s, e) for s, e in self._matches]
         self.editor.apply_tracked_replacements(
             [
-                (cursor, replacement.text, replacement.superscript_ranges)
-                for cursor in cursors
+                (cursor, item.text, item.superscript_ranges)
+                for cursor, item in zip(cursors, expanded, strict=True)
             ]
         )
         count = len(cursors)

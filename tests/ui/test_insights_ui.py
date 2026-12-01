@@ -226,3 +226,15 @@ def test_corpus_tab_pages_do_not_overlap(window, qapp, qtbot) -> None:
     finally:
         theme.apply_theme(qapp, theme.LIGHT)
         qapp.setStyleSheet(previous_style)
+
+
+def test_all_proposals_reopens_a_closed_window(add_window) -> None:
+    window = add_window(MainWindow())
+    window.show()
+    controller = window.analysis.insights
+    controller.all_action.trigger()
+    dialog = controller.dialog
+    assert dialog is not None and dialog.isVisible()
+    dialog.close()
+    controller.all_action.trigger()
+    assert controller.dialog is dialog and dialog.isVisible()

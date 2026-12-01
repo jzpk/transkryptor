@@ -26,6 +26,7 @@ from transkryptor.asr.results import (
     format_timestamp,
 )
 from transkryptor.errors import ModelDownloadError
+from transkryptor.i18n import tr
 
 
 def make_model_dir(tmp_path) -> Path:
@@ -327,10 +328,11 @@ class TestDevice:
         def factory(path, device):
             raise RuntimeError(f"zepsuty model ({device})")
 
-        with pytest.raises(TranscriptionError, match="cpu"):
+        with pytest.raises(TranscriptionError) as exc_info:
             transcribe(
                 make_audio(tmp_path), make_model_dir(tmp_path), backend_factory=factory
             )
+        assert "cpu" in exc_info.value.details
 
 
 class TestOutOfMemory:
@@ -385,12 +387,14 @@ class TestOutOfMemory:
             def transcribe(self, audio_path, language, vad_filter):
                 return segments(), SimpleNamespace(language=language)
 
-        with pytest.raises(TranscriptionError, match="uszkodzony plik"):
+        with pytest.raises(TranscriptionError) as exc_info:
             transcribe(
                 make_audio(tmp_path),
                 make_model_dir(tmp_path),
                 backend_factory=lambda path, device: Backend(),
             )
+        assert exc_info.value.user_message == tr("asr.error.transcribe")
+        assert "uszkodzony plik" in exc_info.value.details
 
 
 class ChunkModel:
@@ -674,3 +678,13 @@ class TestComposePrompt:
         words = VERBATIM_PROMPT.lower().replace(",", "").split()
         assert any(a == b for a, b in zip(words, words[1:], strict=False))
         assert "nie?" in words
+
+
+def test_decode_error_is_described_without_ffmpeg_text() -> None:
+    import av
+
+    error = engine.transcription_error(
+        av.error.InvalidDataError(1094995529, "Invalid data found", "x.mp3")
+    )
+    assert error.user_message == tr("asr.error.decode")
+    assert "Invalid data" in error.details

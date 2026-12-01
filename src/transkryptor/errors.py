@@ -9,10 +9,15 @@ są wykorzystywane przez moduły audio, export i asr w kolejnych fazach.
 class AppError(Exception):
     """Bazowy błąd aplikacji z komunikatem dla użytkownika i wskazówką ponowienia."""
 
-    def __init__(self, user_message: str, retry_hint: str = "") -> None:
+    def __init__(
+        self, user_message: str, retry_hint: str = "", details: str = ""
+    ) -> None:
         super().__init__(user_message)
         self.user_message = user_message
         self.retry_hint = retry_hint
+        # Techniczny opis przyczyny (zwykle po angielsku, z biblioteki) - okno
+        # błędu pokazuje go dopiero po „Pokaż szczegóły”, nie w treści.
+        self.details = details
 
 
 class ImportAudioError(AppError):

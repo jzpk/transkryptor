@@ -25,6 +25,7 @@ PLACE = "place"
 DISTRICT = "district"
 BIRTH_YEAR = "informant_birth_year"
 GENDER = "informant_gender"
+RECORDING_DATE = "recording_date"
 
 
 @dataclass(frozen=True)
@@ -70,7 +71,7 @@ DEFAULT_FIELDS: tuple[MetadataField, ...] = (
     MetadataField("informant", "Informator (kod)", personal=True),
     MetadataField(BIRTH_YEAR, "Rok urodzenia informatora", personal=True),
     MetadataField(GENDER, "Płeć informatora", personal=True),
-    MetadataField("recording_date", "Data nagrania"),
+    MetadataField(RECORDING_DATE, "Data nagrania"),
     # Imię i nazwisko badacza oraz wolny tekst uwag (telefon, adres) to też
     # dane osobowe (#96).
     MetadataField("researcher", "Badacz", personal=True),

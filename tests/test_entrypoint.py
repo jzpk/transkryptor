@@ -77,3 +77,20 @@ def test_report_survives_output_without_polish_characters() -> None:
     assert entrypoint.self_test(stream) == 0
     stream.flush()
     assert b"Artefakt kompletny." in raw.getvalue()
+
+
+def test_help_is_in_the_interface_language(capsys) -> None:
+    from transkryptor.i18n import POLISH, set_language
+
+    set_language(POLISH)
+    with pytest.raises(SystemExit):
+        entrypoint.build_parser().parse_args(["--help"])
+    output = capsys.readouterr().out
+    assert output.startswith("użycie: transkryptor")
+    assert "opcje:" in output
+    assert "show this help" not in output
+
+
+def test_files_can_be_passed_on_the_command_line() -> None:
+    args = entrypoint.build_parser().parse_args(["wywiad.transkr"])
+    assert args.paths == ["wywiad.transkr"]

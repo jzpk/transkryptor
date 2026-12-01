@@ -8,6 +8,7 @@ from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from transkryptor.document.project import ProjectState, load_project
+from transkryptor.document.readiness import COMMENTS, build_report
 from transkryptor.ui.highlights import COMMENT_LAYER
 from transkryptor.ui.main_window import MainWindow
 
@@ -117,6 +118,11 @@ def test_deleted_fragment_keeps_comment(window) -> None:
     (comment,) = window.comments.entries()
     assert comment.is_point
     assert comment.quote == "było"
+    assert window.comments.go_to(1)
+    assert "fragment usunięto" in window.statusBar().currentMessage()
+    report = build_report(window.editor.plain_text(), comments=[comment])
+    (issue,) = report.of(COMMENTS)
+    assert issue.label == "uwaga (fragment «było» usunięto z tekstu)"
 
 
 def test_highlight_and_tooltip(window) -> None:

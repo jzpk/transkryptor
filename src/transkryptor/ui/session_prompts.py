@@ -22,27 +22,41 @@ class Discard(Enum):
 
 
 def ask_discard(parent: QWidget, project_name: str | None) -> Discard:
-    """Dokument z plikiem pyta o niezapisane zmiany, bez pliku - o niewyeksportowane."""
+    """Pyta o niezapisane zmiany; „Zapisz” zapisuje projekt (bez pliku - nowy).
+
+    Przyciski mówią, co zrobią - zamiast ogólnych „Zachowaj” i „Odrzuć”.
+    """
     if project_name is not None:
-        title = tr("session.unsaved.title")
         text = tr("session.unsaved.text", name=project_name)
+        save = tr("session.unsaved.save")
     else:
-        title = tr("session.discard.title")
         text = tr("session.discard.text")
-    answer = QMessageBox.question(
-        parent,
-        title,
+        save = tr("session.discard.save")
+    buttons = QMessageBox.StandardButton
+    box = QMessageBox(
+        QMessageBox.Icon.Question,
+        tr("session.unsaved.title"),
         text,
-        QMessageBox.StandardButton.Save
-        | QMessageBox.StandardButton.Discard
-        | QMessageBox.StandardButton.Cancel,
-        QMessageBox.StandardButton.Cancel,
+        buttons.Save | buttons.Discard | buttons.Cancel,
+        parent,
     )
-    if answer == QMessageBox.StandardButton.Save:
+    box.setDefaultButton(buttons.Cancel)
+    _set_button_text(box, buttons.Save, save)
+    _set_button_text(box, buttons.Discard, tr("session.unsaved.discard"))
+    answer = box.exec()
+    if answer == buttons.Save:
         return Discard.SAVE
-    if answer == QMessageBox.StandardButton.Discard:
+    if answer == buttons.Discard:
         return Discard.DISCARD
     return Discard.CANCEL
+
+
+def _set_button_text(
+    box: QMessageBox, which: QMessageBox.StandardButton, text: str
+) -> None:
+    button = box.button(which)
+    if button is not None:
+        button.setText(text)
 
 
 def confirm_audio_change(

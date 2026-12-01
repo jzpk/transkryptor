@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import QFileDialog
 
+from transkryptor.document.metadata import BIRTH_YEAR
 from transkryptor.document.project import ProjectState
 from transkryptor.document.readiness import (
     CATEGORIES,
@@ -29,7 +30,7 @@ def window(qtbot, add_window) -> MainWindow:
 
 def fill_metadata(window: MainWindow) -> None:
     for key in window.metadata_form.edits:
-        window.metadata_form.set_value(key, "x")
+        window.metadata_form.set_value(key, "x 1950")
 
 
 def comment(window: MainWindow, start: int, end: int) -> None:
@@ -147,3 +148,12 @@ def dialog_issues(dialog: ReadinessDialog, category: str) -> list:
         assert child is not None
         issues.append(child.data(0, Qt.ItemDataRole.UserRole))
     return issues
+
+
+def test_metadata_form_hints_at_an_invalid_year(window) -> None:
+    edit = window.metadata_form.edits[BIRTH_YEAR]
+    assert edit.placeholderText() == "1934"
+    window.metadata_form.set_value(BIRTH_YEAR, "abc")
+    assert "rok" in edit.toolTip()
+    window.metadata_form.set_value(BIRTH_YEAR, "1934")
+    assert "rok" not in edit.toolTip()
