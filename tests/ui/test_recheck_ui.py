@@ -128,3 +128,9 @@ def test_empty_editor_is_reported(window) -> None:
     assert window.review.items == []
     assert window.asked == []
     assert "pusty" in window.statusBar().currentMessage()
+
+
+def test_speaker_question_agrees_with_the_paragraph_count(window) -> None:
+    window.editor.setPlainText("Gdzie stał wiatrak?")
+    window.asr_panel.review.recheck_button.click()
+    assert window.asked[0].startswith("1 akapit nie ma mówcy.")
