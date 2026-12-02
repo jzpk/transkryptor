@@ -6,6 +6,92 @@ workflow „Wydanie” złoży je w sekcję z numerem wersji i datą, a jej tre�
 trafi do sekcji „Nowości w tej wersji” not wydania. Brak fragmentów blokuje
 wydanie.
 
+## 0.12.4 - 2026-12-02
+
+- **Komunikaty błędów bez angielskich wstawek:** nieudany odczyt nagrania,
+  import serii z pliku, który nie jest archiwum ZIP, błąd w wyrażeniu
+  regularnym i nieudany szkic serii mają opis w języku interfejsu.
+  Techniczny opis z bibliotek (po angielsku) jest dostępny pod „Pokaż
+  szczegóły”. Okno błędu nagrania nazywa się „Nagranie” zamiast
+  „Odtwarzanie nagrania”, bo pojawia się też przy imporcie.
+
+- **Jedna definicja słowa w licznikach:** licznik słów w nagłówku,
+  „Statystyki projektu”, katalog korpusu, historia wersji i „Wnioski
+  z poprawek szkicu” liczą słowa tak samo - bez znaczników czasu
+  (`[00:05]`), znaczników notacji (`(?)`, `[...]`) i wpisanych ręcznie
+  etykiet mówców (`B:`) na początku akapitu.
+
+- **Pytanie przy zamykaniu niezapisanej pracy:** okno nazywa się
+  „Niezapisane zmiany”, a przyciski mówią, co zrobią - „Zapisz projekt…”
+  (albo „Zapisz” dla otwartego projektu), „Nie zapisuj” i „Anuluj” -
+  zamiast mylącego „Niewyeksportowane zmiany” z „Zachowaj” i „Odrzuć”.
+
+- **Sprawdzanie roku urodzenia i daty nagrania:** pole z wartością bez
+  sensownego roku (np. „abc”) albo z datą, której nie ma w kalendarzu
+  (np. „32.13.2020”) lub która jest z przyszłości, ma podpowiedź z poprawnym
+  zapisem, a raport „Gotowość do oddania…” zgłasza je razem z pustymi
+  polami. Swobodne zapisy, np. „ok. 1930” czy „lato 1985”, są poprawne.
+
+- **Grupy w zamianie z wyrażeniem regularnym:** przy zaznaczonym „.*”
+  zamiennik może wstawić tekst grupy wzorca - `\1`-`\9` (dosłowny ukośnik
+  to `\\`). Odwołanie do grupy, której wzorzec nie ma, pokazuje komunikat.
+
+- **Koniec pętli przed początkiem:** ustawienie punktu B przed punktem A
+  zamienia punkty miejscami, zamiast po cichu pominąć B.
+
+- **Import serii z ZIP - pominięte wpisy i sprzątanie:** wpis archiwum ze
+  ścieżką wychodzącą poza folder (np. `../plik.wav`) jest wymieniony
+  w oknie „Pominięte pliki” z powodem, zamiast znikać bez śladu. Po
+  nieudanym imporcie (np. plik, który nie jest archiwum ZIP, albo archiwum
+  bez nagrań) nie zostają puste foldery serii.
+
+- **Komentarz do usuniętego fragmentu:** przejście do komentarza (F7)
+  mówi w pasku stanu, że komentowany fragment usunięto z tekstu, a raport
+  „Gotowość do oddania…” pokazuje przy nim cytat usuniętego fragmentu.
+
+- **Ponowne otwieranie wniosków z poprawek:** „Wszystkie propozycje…”
+  i „Wnioski z poprawek szkicu…” otwierają okno wniosków także po jego
+  wcześniejszym zamknięciu - wcześniej drugie wywołanie nic nie pokazywało.
+
+- **Odmiana liczby akapitów bez mówcy:** pytanie po „Sprawdź tekst” mówi
+  „1 akapit nie ma mówcy”, „2 akapity nie mają mówcy” itd., zamiast zawsze
+  „akapitów”.
+
+- **Tytuły okien eksportu:** okno zapisu ma tytuł „Eksport do pliku ODT”
+  (TXT, SRT itd.) zamiast niegramatycznego „Eksport do Dokument
+  OpenDocument (ODT)”, a filtr plików nie ma podwójnych nawiasów
+  („Dokumenty ODT (*.odt)”).
+
+- **Pełniejsze tłumaczenie:** nazwa profilu domyślnego jest pokazywana
+  w języku interfejsu (w angielskim „Profile: Default” zamiast „Profile:
+  Domyślny”), a pomoc `transkryptor --help` ma nagłówki i opisy opcji
+  w języku interfejsu („użycie:”, „opcje:”).
+
+- **Próg luk w statystykach i pokryciu:** „Statystyki projektu” i licznik
+  pod falą mówią wprost, że liczą luki od 3 s, poza wykrytą ciszą („Luki
+  w transkrypcji (od 3 s, bez ciszy)”, „luki od 3 s: 0”) - krótsze
+  przerwy w pokryciu to pauzy, więc „0 luk” przy pokryciu poniżej 100%
+  nie wygląda już na błąd.
+
+- **Otwieranie pliku z menedżera plików i wiersza poleceń:** projekt
+  (`.transkr`), paczkę (`.tkpack`) albo nagranie można otworzyć poleceniem
+  `transkryptor PLIK` albo przez „Otwórz za pomocą” - AppImage rejestruje
+  te typy plików, a dwuklik na projekcie otwiera go w programie (gdy
+  pulpit zintegrował AppImage, np. przez AppImageLauncher).
+
+- **Bez pustych folderów „Transkryptor”:** folder `Dokumenty/Transkryptor`
+  zostaje na dysku tylko wtedy, gdy coś w nim zapisano - samo otwarcie
+  okna zapisu (anulowane albo z zapisem gdzie indziej) i okna otwierania
+  już go nie tworzą.
+
+- **Drobne poprawki w oknach:** przycisk okna „Eksportuj paczkę” to
+  „Zapisz paczkę…” zamiast niejasnego „Zachowaj”. W Ustawieniach, na
+  zakładce Wygląd, nieaktywne pole czcionki pokazuje używaną czcionkę
+  domyślną (Charis SIL), a opis motywu wysokiego kontrastu widać tylko przy
+  tym motywie. Nagranie krótsze niż sekunda ma długość „< 00:01” zamiast
+  „00:00”, a folder, w którym zapis się nie udał (np. tylko do odczytu),
+  nie jest proponowany w kolejnym oknie zapisu.
+
 ## 0.12.3 - 2026-12-01
 
 - **Eksport z czasami bez czasów:** eksport do ELAN, Praat, SRT albo
