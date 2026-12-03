@@ -20,9 +20,9 @@ Zapis jest atomowy (``transkryptor.fileio.write_atomic``) - przerwany
 zapis nie psuje poprzedniej wersji. Odczyt przechodzi przez :func:`migrate`,
 który podnosi starsze schematy do bieżącego.
 
-Moduły pakietu: ``model`` (dataclassy stanu), ``codec`` (JSON i walidacja
-pól), ``migrations`` (schematy), ``paths`` (odwołanie do nagrania)
-i ``storage`` (zapis i odczyt pliku). Pakiet re-eksportuje ich publiczne
+Moduły pakietu: ``model`` (dataclassy stanu), ``codec`` (zapis do JSON),
+``decode`` (odczyt z walidacją pól), ``migrations`` (schematy), ``paths``
+(odwołanie do nagrania) i ``storage`` (zapis i odczyt pliku). Pakiet re-eksportuje ich publiczne
 nazwy.
 """
 

@@ -551,7 +551,7 @@ class TestAcc12ApplyProposal:
         window = window_with_asr
         self._draft(window)
         window.document.mark_exported()
-        window._on_new_document()
+        window.new_document()
         assert window.asr_panel.review.suggestions_list.count() == 0
         assert window.editor.extraSelections() == []
 
@@ -563,7 +563,7 @@ class TestSegmentSeek:
         segment = SegmentResult(
             start_s=start_s, end_s=start_s + 2, text=" tekst", confidence=confidence
         )
-        panel.transcription._on_segment_ready(segment)
+        panel.transcription.segments_list.add_segment(segment)
         return panel.transcription.segments_list.item(
             panel.transcription.segments_list.count() - 1
         )
@@ -629,7 +629,7 @@ class TestSegmentSeek:
         window.settings_store.save(
             Settings(player=PlayerSettings(segment_preroll_ms=2000))
         )
-        assert window.asr_panel.transcription._segment_preroll_ms == 2000
+        assert window.asr_panel.transcription.segments_list.preroll_ms == 2000
 
     def test_import_other_recording_clears_segments(
         self, qtbot, add_window, monkeypatch
@@ -789,7 +789,7 @@ class TestModelChoice:
         self, qtbot, window_with_asr, monkeypatch, no_blocking_dialogs
     ) -> None:
         monkeypatch.setattr(
-            "transkryptor.ui.asr_transcription_section.total_memory_bytes",
+            "transkryptor.ui.asr_transcribe_thread.total_memory_bytes",
             lambda: 1_000_000_000,
         )
         panel = window_with_asr.asr_panel
@@ -805,10 +805,10 @@ class TestContextAndVocabulary:
     def test_prompt_length_is_limited(self, panel) -> None:
         from transkryptor.asr.engine import PROMPT_MAX_CHARS
 
-        panel.transcription.context_edit.setText("x" * (PROMPT_MAX_CHARS + 50))
-        assert len(panel.transcription.context_edit.text()) == PROMPT_MAX_CHARS
+        panel.transcription.context.context_edit.setText("x" * (PROMPT_MAX_CHARS + 50))
+        assert len(panel.transcription.context.context_edit.text()) == PROMPT_MAX_CHARS
         assert (
-            panel.transcription.context_counter.text()
+            panel.transcription.context.context_counter.text()
             == f"{PROMPT_MAX_CHARS}/{PROMPT_MAX_CHARS}"
         )
 
@@ -818,14 +818,14 @@ class TestContextAndVocabulary:
         panel.set_asr_settings(
             AsrSettings(device="cpu", vocabulary="Oborniki\nOcieszyn")
         )
-        panel.transcription.context_edit.setText("Wywiad w Ocieszynie")
-        panel.transcription.vocabulary_edit.setPlainText("Rożnowo\nocieszyn")
+        panel.transcription.context.context_edit.setText("Wywiad w Ocieszynie")
+        panel.transcription.context.vocabulary_edit.setPlainText("Rożnowo\nocieszyn")
         options = panel.decoding_options()
         assert options.device == "cpu"
         # Kontekst na końcu promptu, po przykładzie stylu zapisu dosłownego.
         assert options.initial_prompt == f"{VERBATIM_PROMPT} Wywiad w Ocieszynie"
         assert options.hotwords == "Oborniki Ocieszyn Rożnowo"
-        assert "haseł: 2" in panel.transcription.vocabulary_hint.text()
+        assert "haseł: 2" in panel.transcription.context.vocabulary_hint.text()
 
     def test_chunked_option_follows_settings(self, panel) -> None:
         from transkryptor.settings import AsrSettings
@@ -844,7 +844,7 @@ class TestContextAndVocabulary:
     def test_verbatim_style_can_be_turned_off(self, panel) -> None:
         """Zgłoszenie #46: przykład stylu tylko przy zapisie dosłownym."""
         panel.set_asr_settings(AsrSettings(verbatim=False))
-        panel.transcription.context_edit.setText("Ocieszyn")
+        panel.transcription.context.context_edit.setText("Ocieszyn")
         assert panel.decoding_options().initial_prompt == "Ocieszyn"
 
     def test_parameters_reach_transcription(self, qtbot, window_with_asr) -> None:
@@ -856,8 +856,8 @@ class TestContextAndVocabulary:
 
         panel = window_with_asr.asr_panel
         panel.transcription._transcribe_impl = recording
-        panel.transcription.context_edit.setText("Ocieszyn")
-        panel.transcription.vocabulary_edit.setPlainText("Oborniki")
+        panel.transcription.context.context_edit.setText("Ocieszyn")
+        panel.transcription.context.vocabulary_edit.setPlainText("Oborniki")
         window_with_asr._ask_draft_placement = lambda: DRAFT_REPLACE
         panel.transcription.transcribe_button.click()
         wait_until(
@@ -873,11 +873,11 @@ class TestContextAndVocabulary:
         panel = window.asr_panel
         window.metadata_form.set_value("place", "Ocieszyn")
         window.metadata_form.set_value("district", "Oborniki")
-        assert panel.transcription.context_edit.text() == "Ocieszyn, Oborniki"
-        panel.transcription.context_edit.setText("Mój opis")
+        assert panel.transcription.context.context_edit.text() == "Ocieszyn, Oborniki"
+        panel.transcription.context.context_edit.setText("Mój opis")
         window.metadata_form.set_value("place", "Rożnowo")
         assert (
-            panel.transcription.context_edit.text() == "Mój opis"
+            panel.transcription.context.context_edit.text() == "Mój opis"
         )  # wpis użytkownika zostaje
 
     def test_device_fallback_is_reported(self, qtbot, window_with_asr) -> None:
@@ -1086,15 +1086,15 @@ class TestDraftStepLayout:
         assert transcription.questionnaire_box.isVisibleTo(panel)
         assert transcription.clip_only_check.isVisibleTo(panel)
         for widget in (
-            transcription.context_edit,
-            transcription.vocabulary_edit,
+            transcription.context.context_edit,
+            transcription.context.vocabulary_edit,
             transcription.fragment_button,
             transcription.segments_list,
             panel.review.suggestions_list,
         ):
             assert not widget.isVisibleTo(panel)
         transcription.more_options.toggle.click()
-        assert transcription.context_edit.isVisibleTo(panel)
+        assert transcription.context.context_edit.isVisibleTo(panel)
         assert transcription.fragment_button.isVisibleTo(panel)
 
     def test_collapsed_titles_show_counts(self, panel) -> None:

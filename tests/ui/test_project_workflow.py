@@ -200,15 +200,15 @@ class TestSaveAndOpen:
         """ACC-38: kontekst i słownik projektu wracają po otwarciu."""
         window.editor.setPlainText("tekst")
         panel = window.asr_panel
-        panel.transcription.context_edit.setText("Wywiad w Ocieszynie")
-        panel.transcription.vocabulary_edit.setPlainText("Ocieszyn\nOborniki")
+        panel.transcription.context.context_edit.setText("Wywiad w Ocieszynie")
+        panel.transcription.context.vocabulary_edit.setPlainText("Ocieszyn\nOborniki")
         questions = tmp_path / "pytania.txt"
         questions.write_text("Rok i miejsce urodzenia\nZajęcie\n")
         assert panel.transcription.questionnaire_box.load(questions)
         path = tmp_path / "kontekst.transkr"
         save_dialog(monkeypatch, path)
         assert window.session.save_project()
-        panel.transcription.vocabulary_edit.setPlainText("Ocieszyn")
+        panel.transcription.context.vocabulary_edit.setPlainText("Ocieszyn")
         assert window.document.is_unsaved  # słownik to dane projektu
 
         reopened = add_window(MainWindow())
@@ -492,7 +492,7 @@ class TestAutosaveAndRecovery:
         autosave = window.session.autosave
         assert autosave.save_now()
         window.document.mark_exported()
-        window._on_new_document()
+        window.new_document()
         assert not autosave.path.exists()
         window.editor.setPlainText("drugi")
         assert autosave.save_now()

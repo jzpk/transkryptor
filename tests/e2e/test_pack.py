@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox, QPushButton
 
 from transkryptor.i18n import tr
 from transkryptor.notation.rules import PhoneticRule
-from transkryptor.settings import Snippet, encode_snippets
+from transkryptor.settings_values import Snippet, encode_snippets
 from transkryptor.ui import rules_store, save_location
 from transkryptor.ui.main_window import MainWindow
 from transkryptor.ui.pack_dialogs import PackExportDialog, PackImportDialog

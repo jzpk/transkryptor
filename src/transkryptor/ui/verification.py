@@ -63,7 +63,7 @@ class VerificationController(QObject):
         self.clear_action = self._action(
             "verification.action.clear", self.clear_with_confirmation
         )
-        player_bar.set_verification_actions(
+        player_bar.verification_button.set_actions(
             [self.mark_action, self.next_action, None, self.clear_action]
         )
         editor.context_menu_extenders.append(self.extend_context_menu)
@@ -231,10 +231,10 @@ class VerificationController(QObject):
             action.setEnabled(enabled)
         self.clear_action.setEnabled(bool(self._ranges) and not self._locked)
         if duration <= 0:
-            self._bar.set_verification_progress(None, "")
+            self._bar.verification_button.set_progress(None, "")
             return
         covered = verification.covered_ms(self._ranges, duration)
-        self._bar.set_verification_progress(
+        self._bar.verification_button.set_progress(
             tr("verification.progress", percent=self._percent()),
             tr(
                 "verification.progress.tooltip",

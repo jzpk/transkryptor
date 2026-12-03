@@ -55,9 +55,10 @@ któryś limit, najpierw wydziel część kodu, potem dopisuj funkcję.
 
 **Rozszerzalność**
 
-- Nowe pole ustawień: wpis `_Field` w `settings.py` (cechy pola jako
-  atrybuty `_Field`, nigdy warunki na nazwę pola) i obsługa w odpowiedniej
-  stronie `settings_pages.py` (`load`/`apply`). Nowa zakładka ustawień to
+- Nowe pole ustawień: wpis `SettingField` w `_FIELDS` w `settings.py`
+  (cechy pola jako atrybuty `SettingField` z `settings_values.py`, nigdy
+  warunki na nazwę pola) i obsługa w odpowiedniej stronie ustawień
+  (`settings_pages.py` albo `settings_*_page.py`, `load`/`apply`). Nowa zakładka ustawień to
   nowa klasa strony, nie kolejne pola w `SettingsDialog`.
 - Nowy format eksportu: wpis w rejestrze `export/registry.py`.
 

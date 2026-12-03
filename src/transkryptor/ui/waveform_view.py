@@ -26,7 +26,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from transkryptor.audio.envelope import Envelope
 from transkryptor.i18n import tr
-from transkryptor.ui.asr_transcription_section import LOW_CONFIDENCE
+from transkryptor.ui.asr_segment_list import LOW_CONFIDENCE
 from transkryptor.ui.theme import Tokens, tokens
 from transkryptor.ui.time_selection import LOOP, SEEK, DragSelection
 

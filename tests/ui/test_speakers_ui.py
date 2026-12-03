@@ -113,7 +113,7 @@ def test_validator_hints_and_informant_word_count(add_window) -> None:
 
     assign(window, 0, 1)
     assign(window, 1, 2)
-    window._update_title()
+    window.update_title()
     window.run_validation_now()
     hints = [w for w in window.notation.warnings if w.code == VAL_12]
     assert [window.document.text[w.start : w.end] for w in hints] == ["A"]
@@ -125,7 +125,7 @@ def test_search_filter_limits_matches_to_informants(add_window) -> None:
     window = make_window(add_window)
     window.editor.load_content("tak tak\ntak\ntak", [], {0: "B", 1: "I"})
     window.session.mark_editor_changed()
-    window._update_title()
+    window.update_title()
     window.search.open_find()
     window.search_bar.find_edit.setText("tak")
     window.search.refresh()

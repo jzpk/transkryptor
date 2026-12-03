@@ -194,7 +194,7 @@ class TestShortcutsFromEditor:
         assert all(a.isEnabled() for a in window.player_actions.values())
 
     def test_actions_disabled_after_new_document(self, window) -> None:
-        window._on_new_document()
+        window.new_document()
         assert not any(a.isEnabled() for a in window.player_actions.values())
 
     def test_play_button_tooltip_shows_shortcuts(self, window) -> None:

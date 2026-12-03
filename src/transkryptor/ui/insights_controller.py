@@ -193,7 +193,9 @@ class InsightsController(QObject):
     def create_rule(self, row: int) -> None:
         """Edytor reguł z proponowaną regułą (zapis przez Ustawienia)."""
         if self.insights is not None and 0 <= row < len(self.insights.rules):
-            self._window.edit_new_rule(self.insights.rules[row].candidate.rule)
+            self._window.preferences.edit_new_rule(
+                self.insights.rules[row].candidate.rule
+            )
             self.refresh()
 
     def dismiss_rule(self, row: int, dismissed: bool) -> None:

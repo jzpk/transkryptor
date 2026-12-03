@@ -45,7 +45,15 @@ class SearchBar(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("search_bar")
+        self._build_fields()
+        self._build_buttons()
+        self._build_layout()
+        self._connect_signals()
+        self.set_replace_mode(False)
+        self.hide()
 
+    def _build_fields(self) -> None:
+        """Pola wyszukiwania i zamiany, opcje, licznik, błąd i podgląd."""
         self.find_edit = QLineEdit()
         self.find_edit.setPlaceholderText(tr("search.find.placeholder"))
         self.find_edit.setClearButtonEnabled(True)
@@ -77,6 +85,7 @@ class SearchBar(QWidget):
         self.preview_label.setToolTip(tr("search.preview.tooltip"))
         set_props(self.preview_label, role="muted")
 
+    def _build_buttons(self) -> None:
         self.previous_button = QPushButton(tr("search.previous"))
         self.next_button = QPushButton(tr("search.next"))
         self.apply_shortcuts((FIND_NEXT_SHORTCUT,), (FIND_PREVIOUS_SHORTCUT,))
@@ -94,6 +103,7 @@ class SearchBar(QWidget):
         self.close_button.setToolTip(_tooltip(tr("search.close"), "Esc"))
         self.close_button.setAutoRaise(True)
 
+    def _build_layout(self) -> None:
         layout = QGridLayout(self)
         layout.setContentsMargins(16, 6, 12, 8)
         layout.setHorizontalSpacing(6)
@@ -121,6 +131,7 @@ class SearchBar(QWidget):
             self.replace_all_button,
         )
 
+    def _connect_signals(self) -> None:
         close_action = QAction(self)
         close_action.setShortcut(QKeySequence("Esc"))
         close_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -149,9 +160,6 @@ class SearchBar(QWidget):
         self.replace_button.clicked.connect(self.replace_requested)
         self.replace_all_button.clicked.connect(self.replace_all_requested)
         self.close_button.clicked.connect(self.close_requested)
-
-        self.set_replace_mode(False)
-        self.hide()
 
     def apply_shortcuts(
         self, next_shortcuts: tuple[str, ...], previous_shortcuts: tuple[str, ...]

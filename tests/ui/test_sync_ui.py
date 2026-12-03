@@ -288,7 +288,7 @@ class TestUncertainWords:
     ) -> None:
         window.asr.insert_draft(words_result())
         sync = window.sync
-        assert sync.uncertain_words() == ["my", "żeśmy", "do"]
+        assert sync.uncertain.words() == ["my", "żeśmy", "do"]
         layer = window.editor.highlight_layer(UNCERTAIN_LAYER)
         assert [s.cursor.selectedText() for s in layer] == ["my", "żeśmy", "do"]
 
@@ -302,12 +302,12 @@ class TestUncertainWords:
         cursor.setPosition(text.index("żeśmy"))
         cursor.setPosition(text.index("żeśmy") + 5, QTextCursor.MoveMode.KeepAnchor)
         cursor.insertText("żeźmy")
-        sync.update_uncertain()
-        assert sync.uncertain_words() == ["my", "do"]
+        sync.uncertain.update()
+        assert sync.uncertain.words() == ["my", "do"]
         layer = window.editor.highlight_layer(UNCERTAIN_LAYER)
         assert [s.cursor.selectedText() for s in layer] == ["my", "do"]
         assert "pewność 30%" in (
-            sync.tooltip_at(window.editor.plain_text().index("my")) or ""
+            sync.uncertain.tooltip_at(window.editor.plain_text().index("my")) or ""
         )
 
         # Poprawka przetrwa zapis projektu; podkreślenia nie trafiają do DOCX.
@@ -336,11 +336,11 @@ class TestUncertainWords:
         window.settings_store.save(
             replace(current, asr=replace(current.asr, word_threshold_pct=20))
         )
-        assert window.sync.uncertain_words() == ["żeśmy"]
+        assert window.sync.uncertain.words() == ["żeśmy"]
         window.settings_store.save(
             replace(current, asr=replace(current.asr, show_uncertain_words=False))
         )
-        assert window.sync.uncertain_words() == []
+        assert window.sync.uncertain.words() == []
         assert window.editor.highlight_layer(UNCERTAIN_LAYER) == []
 
     def test_words_survive_project_round_trip(
@@ -357,7 +357,7 @@ class TestUncertainWords:
         assert window.session.save_project()
         reopened = add_window(MainWindow())
         assert reopened.session.open_project(path)
-        assert reopened.sync.uncertain_words() == ["my", "żeśmy", "do"]
+        assert reopened.sync.uncertain.words() == ["my", "żeśmy", "do"]
         result = reopened.asr_panel.last_result
         assert result is not None and result.segments[0].words[1].probability == 0.3
 
@@ -397,7 +397,7 @@ def test_sixty_minute_document_stays_responsive(qtbot, add_window) -> None:
     key_ms = (time.perf_counter() - began) / 20 * 1000
 
     began = time.perf_counter()
-    window.sync.update_uncertain()
+    window.sync.uncertain.update()
     uncertain_ms = (time.perf_counter() - began) * 1000
 
     began = time.perf_counter()
@@ -475,7 +475,7 @@ class TestFragmentTranscription:
             ("no", 12_100, 12_500),
             ("sóm", 12_500, 13_200),
         ]
-        assert window.sync.uncertain_words() == ["sóm"]
+        assert window.sync.uncertain.words() == ["sóm"]
         # Wynik całego nagrania (szkic, segmenty) się nie zmienia.
         assert window.asr_panel.last_result is None
         assert window.asr_panel.transcription.segments_list.count() == 0

@@ -51,7 +51,7 @@ def fill_rule(dialog: SettingsDialog, **fields: str) -> None:
 def accept(window: MainWindow, dialog: SettingsDialog) -> None:
     dialog.accept()
     assert dialog.result() == SettingsDialog.DialogCode.Accepted
-    window.accept_settings_dialog(dialog)
+    window.preferences.accept_dialog(dialog)
 
 
 class TestRulesEditor:
@@ -60,7 +60,7 @@ class TestRulesEditor:
     ) -> None:
         window = add_window(MainWindow())
         window.editor.setPlainText("tych som")
-        dialog = window.create_settings_dialog()
+        dialog = window.preferences.create_dialog()
         dialog.rules_editor.add_rule()
         fill_rule(
             dialog,
@@ -152,7 +152,7 @@ class TestBrokenRulesFile:
             "USR-SLOW",
             "USR-CH",
         ]
-        window.report_rule_errors()
+        window.preferences.report_rule_errors()
         kind, _title, text = no_blocking_dialogs[-1]
         assert kind == "warning" and "USR-BROKEN" in text and "pattern" in text
 
@@ -165,5 +165,5 @@ class TestBrokenRulesFile:
 
     def test_no_message_without_errors(self, add_window, no_blocking_dialogs) -> None:
         window = add_window(MainWindow())
-        window.report_rule_errors()
+        window.preferences.report_rule_errors()
         assert no_blocking_dialogs == []

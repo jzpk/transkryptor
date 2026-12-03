@@ -12,12 +12,9 @@ from PySide6.QtWidgets import QApplication
 from transkryptor.document.anchors import SEGMENT, Anchor
 from transkryptor.document.project import ProjectState, save_project
 from transkryptor.ui import corpus_dialog
-from transkryptor.ui.corpus_dialog import (
-    BUSY_DELAY_MS,
-    CATALOG_TAB,
-    FORMS_TAB,
-    SCOPE_FOLDER,
-)
+from transkryptor.ui.corpus_dialog import CATALOG_TAB, FORMS_TAB
+from transkryptor.ui.corpus_forms_tab import SCOPE_FOLDER
+from transkryptor.ui.corpus_task import BUSY_DELAY_MS
 from transkryptor.ui.main_window import MainWindow
 
 TEXT_A = "tak było\njag pamientam jak dziś"
@@ -55,10 +52,10 @@ def open_corpus(window: MainWindow, folder: Path):
 
 
 def search(dialog, query: str) -> list:
-    dialog.query_edit.setText(query)
-    dialog.run_search()
+    dialog.search_tab.query_edit.setText(query)
+    dialog.search_tab.run_search()
     dialog.wait()
-    return dialog.hits_table.hits
+    return dialog.search_tab.hits_table.hits
 
 
 class TestCorpusSearch:
@@ -80,16 +77,16 @@ class TestCorpusSearch:
             ("A_1", "jak"),
             ("B_2", "jak"),
         ]
-        assert dialog.hits_table.rowCount() == 2
-        assert dialog.hits_label.text() == "Trafienia: 2 w projektach: 2"
+        assert dialog.search_tab.hits_table.rowCount() == 2
+        assert dialog.search_tab.hits_label.text() == "Trafienia: 2 w projektach: 2"
         assert hits[0].speaker == "I"
         assert hits[0].time_ms == (2000, 5000)
 
     def test_invalid_regex_is_reported(self, window, folder) -> None:
         dialog = open_corpus(window, folder)
-        dialog.regex_check.setChecked(True)
+        dialog.search_tab.regex_check.setChecked(True)
         assert search(dialog, "(") == []
-        assert "wyrażenie" in dialog.hits_label.text()
+        assert "wyrażenie" in dialog.search_tab.hits_label.text()
 
     def test_live_text_of_current_project_is_searched(self, window, folder) -> None:
         assert window.session.open_project(folder / "A_1.transkr", confirm=False)
@@ -101,7 +98,7 @@ class TestCorpusSearch:
     def test_go_to_opens_other_project_and_selects_hit(self, window, folder) -> None:
         dialog = open_corpus(window, folder)
         search(dialog, "jak")
-        dialog.hits_table.selectRow(1)
+        dialog.search_tab.hits_table.selectRow(1)
         dialog.go_to_selected()
         assert window.session.project_path == folder / "B_2.transkr"
         cursor = window.editor.textCursor()
@@ -112,7 +109,7 @@ class TestCorpusSearch:
         dialog = open_corpus(window, folder)
         search(dialog, "jak")
         window.editor.setPlainText("xyz to było")
-        dialog.hits_table.selectRow(1)
+        dialog.search_tab.hits_table.selectRow(1)
         dialog.go_to_selected()
         assert "zmienił się" in dialog.status_label.text()
 
@@ -141,7 +138,7 @@ class TestFormsTab:
         dialog = open_corpus(window, folder)
         dialog.tabs.setCurrentIndex(FORMS_TAB)
         dialog.wait()
-        forms = {entry.form: entry.count for entry in dialog.visible_forms()}
+        forms = {entry.form: entry.count for entry in dialog.forms_tab.visible_forms()}
         assert forms == {
             "tak": 1,
             "było": 1,
@@ -150,30 +147,41 @@ class TestFormsTab:
             "jak": 1,
             "dziś": 1,
         }
-        dialog.similar_check.setChecked(True)
-        assert [entry.form for entry in dialog.visible_forms()] == ["jag", "jak", "tak"]
-        assert dialog.select_form("jak")
-        assert [hit.match for hit in dialog.occurrences_table.hits] == ["jak"]
-        assert dialog.current_hit() is dialog.occurrences_table.hits[0]
+        dialog.forms_tab.similar_check.setChecked(True)
+        assert [entry.form for entry in dialog.forms_tab.visible_forms()] == [
+            "jag",
+            "jak",
+            "tak",
+        ]
+        assert dialog.forms_tab.select_form("jak")
+        assert [hit.match for hit in dialog.forms_tab.occurrences_table.hits] == ["jak"]
+        assert dialog.current_hit() is dialog.forms_tab.occurrences_table.hits[0]
 
     def test_folder_scope_and_filter(self, window, folder) -> None:
         dialog = open_corpus(window, folder)
         dialog.tabs.setCurrentIndex(FORMS_TAB)
         dialog.wait()
-        dialog.scope_combo.setCurrentIndex(dialog.scope_combo.findData(SCOPE_FOLDER))
+        dialog.forms_tab.scope_combo.setCurrentIndex(
+            dialog.forms_tab.scope_combo.findData(SCOPE_FOLDER)
+        )
         dialog.wait()
-        counts = {entry.form: entry.count for entry in dialog.visible_forms()}
+        counts = {entry.form: entry.count for entry in dialog.forms_tab.visible_forms()}
         assert counts["jak"] == 2 and counts["było"] == 2
-        dialog.forms_filter_edit.setText("ja")
-        assert {entry.form for entry in dialog.visible_forms()} == {"jak", "jag"}
+        dialog.forms_tab.filter_edit.setText("ja")
+        assert {entry.form for entry in dialog.forms_tab.visible_forms()} == {
+            "jak",
+            "jag",
+        }
 
     def test_export_forms_csv(self, window, folder, monkeypatch) -> None:
         dialog = open_corpus(window, folder)
-        dialog.scope_combo.setCurrentIndex(dialog.scope_combo.findData(SCOPE_FOLDER))
+        dialog.forms_tab.scope_combo.setCurrentIndex(
+            dialog.forms_tab.scope_combo.findData(SCOPE_FOLDER)
+        )
         dialog.wait()
         target = folder / "formy.csv"
         monkeypatch.setattr(corpus_dialog, "ask_save_path", lambda *a: target)
-        dialog.export_forms(".csv")
+        dialog.forms_tab.export(".csv")
         rows = list(csv.reader(target.read_text(encoding="utf-8-sig").splitlines()))
         assert rows[0] == ["Forma", "Wystąpienia", "Projekty", "Formy podobne"]
         assert ["było", "2", "2", ""] in rows
@@ -183,13 +191,13 @@ class TestCatalogTab:
     def test_preview_and_exports(self, window, folder, monkeypatch) -> None:
         dialog = open_corpus(window, folder)
         dialog.tabs.setCurrentIndex(CATALOG_TAB)
-        assert dialog.catalog_table.rowCount() == 2
+        assert dialog.catalog_tab.catalog_table.rowCount() == 2
         targets = iter([folder / "k.xlsx", folder / "k.csv", folder / "k.xml"])
         monkeypatch.setattr(corpus_dialog, "ask_save_path", lambda *a: next(targets))
-        dialog.export_catalog(".xlsx")
-        dialog.anonymize_check.setChecked(True)
-        dialog.export_catalog(".csv")
-        dialog.export_tei()
+        dialog.catalog_tab.export(".xlsx")
+        dialog.catalog_tab.anonymize_check.setChecked(True)
+        dialog.catalog_tab.export(".csv")
+        dialog.catalog_tab.export_tei()
         assert (folder / "k.xlsx").stat().st_size > 0
         assert "INF" not in (folder / "k.csv").read_text(encoding="utf-8-sig")
         assert "teiCorpus" in (folder / "k.xml").read_text(encoding="utf-8")
@@ -218,7 +226,7 @@ class TestBusyOverlay:
                     return "przerwane"
             return "gotowe"
 
-        assert dialog._run("Praca", work, results.append)
+        assert dialog.run("Praca", work, results.append)
         yield dialog, release, results
         release.set()
         dialog.wait()
@@ -229,19 +237,19 @@ class TestBusyOverlay:
         dialog, release, results = blocked
         assert dialog.busy
         # Druga praca nie startuje, póki trwa pierwsza.
-        assert not dialog.run_search()
+        assert not dialog.search_tab.run_search()
         qtbot.wait(BUSY_DELAY_MS + 100)
         assert dialog.overlay.isVisible()
         assert dialog.overlay.spinner.is_spinning()
         assert dialog.overlay.title_label.text() == "Praca"
         assert dialog.overlay.detail_label.text() == "Projekty: 1 z 4"
-        assert dialog._cover is not None and dialog._cover.isVisible()
+        assert dialog.work.cover is not None and dialog.work.cover.isVisible()
         # Klawiatura i skróty nie docierają do okien.
         press = QKeyEvent(
             QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.KeyboardModifier.NoModifier, "a"
         )
-        QApplication.sendEvent(dialog.query_edit, press)
-        assert dialog.query_edit.text() == ""
+        QApplication.sendEvent(dialog.search_tab.query_edit, press)
+        assert dialog.search_tab.query_edit.text() == ""
         # Zamknięcie okien czeka na koniec pracy.
         assert not dialog.close()
         assert dialog.isVisible()
@@ -250,9 +258,9 @@ class TestBusyOverlay:
         assert results == ["gotowe"]
         assert not dialog.busy
         assert not dialog.overlay.isVisible()
-        assert not dialog._cover.isVisible()
-        QApplication.sendEvent(dialog.query_edit, press)
-        assert dialog.query_edit.text() == "a"
+        assert not dialog.work.cover.isVisible()
+        QApplication.sendEvent(dialog.search_tab.query_edit, press)
+        assert dialog.search_tab.query_edit.text() == "a"
 
     def test_cancel_discards_result(self, qtbot, blocked) -> None:
         dialog, _release, results = blocked

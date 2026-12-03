@@ -6,6 +6,7 @@ Same okna dialogowe - decyzję, co zrobić z odpowiedzią, podejmuje
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import Enum
 
 from PySide6.QtWidgets import QMessageBox, QWidget
@@ -59,16 +60,31 @@ def _set_button_text(
         button.setText(text)
 
 
-def confirm_audio_change(
-    parent: QWidget, name: str, *, has_asr: bool, has_anchors: bool, has_verified: bool
-) -> bool:
-    """Zmiana nagrania usuwa szkic ASR, kotwice i sprawdzone zakresy."""
+@dataclass(frozen=True)
+class AudioChange:
+    """Co zastąpi zmiana nagrania (bez niczego - zmiana bez pytania)."""
+
+    has_audio: bool
+    has_asr: bool
+    has_anchors: bool
+    has_verified: bool
+
+
+def confirm_audio_change(parent: QWidget, name: str, change: AudioChange) -> bool:
+    """Zmiana nagrania usuwa szkic ASR, kotwice i sprawdzone zakresy.
+
+    Pyta tylko, gdy coś zostanie zastąpione: nagranie albo dane z nim związane.
+    """
+    if not (
+        change.has_audio or change.has_asr or change.has_anchors or change.has_verified
+    ):
+        return True
     text = tr("session.change_audio.text", name=name)
-    if has_asr:
+    if change.has_asr:
         text = f"{text}\n\n{tr('session.change_audio.asr')}"
-    if has_anchors:
+    if change.has_anchors:
         text = f"{text}\n\n{tr('session.change_audio.anchors')}"
-    if has_verified:
+    if change.has_verified:
         text = f"{text}\n\n{tr('session.change_audio.verified')}"
     answer = QMessageBox.question(
         parent,
@@ -106,11 +122,31 @@ def tell_download_busy(parent: QWidget) -> None:
     )
 
 
+def import_summary(name: str, skipped: list[str]) -> str:
+    """Treść raportu po imporcie DOCX (pozycje z ``ImportReport.lines``)."""
+    summary = (
+        tr("session.import_docx.skipped", items="\n• ".join(skipped))
+        if skipped
+        else tr("session.import_docx.lossless")
+    )
+    return f"{tr('session.import_docx.summary', name=name)}\n\n{summary}"
+
+
+def tell_import_summary(parent: QWidget, name: str, skipped: list[str]) -> None:
+    """Raport po imporcie DOCX: co przeszło bez strat, a co pominięto."""
+    QMessageBox.information(
+        parent, tr("session.import_docx.title"), import_summary(name, skipped)
+    )
+
+
 __all__ = [
+    "AudioChange",
     "Discard",
     "ask_discard",
     "confirm_audio_change",
     "confirm_stop_download",
+    "import_summary",
     "tell_download_busy",
+    "tell_import_summary",
     "tell_transcribing",
 ]

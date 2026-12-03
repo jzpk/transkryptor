@@ -2,14 +2,16 @@
 
 Krok zaczyna się od danych nagrania (pole przekazane przez panel), potem
 kwestionariusz, mówcy i transkrypcja z „Tylko fragment A-B”; kontekst,
-słownik i rozpoznanie fragmentu w miejscu kursora są w zwiniętych „Więcej opcjach”, a segmenty - w zwiniętej liście pod krokami.
+słownik (``ContextBox``) i rozpoznanie fragmentu w miejscu kursora są
+w zwiniętych „Więcej opcjach”, a segmenty (``SegmentList``) - w zwiniętej
+liście pod krokami.
 
-Sekcja zbiera kontekst nagrania i słownik projektu, które trafiają do
-Whispera razem ze słownikiem globalnym z ustawień (REQ-21), uruchamia
-transkrypcję całego nagrania albo fragmentu A-B w wątku ``TranscribeThread``
-i pokazuje segmenty wyniku. Fragment trafia w miejsce kursora („Rozpoznaj
-fragment A-B”) albo - przy zaznaczonym „Tylko fragment A-B” - staje się
-szkicem jak całe nagranie (segmenty, „Wstaw szkic ponownie”). Kliknięcie segmentu emituje ``seek_requested``.
+Sekcja uruchamia transkrypcję całego nagrania albo fragmentu A-B w wątku
+``TranscribeThread`` z kontekstem, słownikiem projektu i słownikiem
+globalnym z ustawień (REQ-21) i pokazuje segmenty wyniku. Fragment trafia
+w miejsce kursora („Rozpoznaj fragment A-B”) albo - przy zaznaczonym
+„Tylko fragment A-B” - staje się szkicem jak całe nagranie (segmenty,
+„Wstaw szkic ponownie”). Kliknięcie segmentu emituje ``seek_requested``.
 Model i jego katalog bierze z :class:`ModelSection`.
 """
 
@@ -21,43 +23,32 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
-    QListWidget,
-    QListWidgetItem,
-    QMessageBox,
-    QPlainTextEdit,
     QPushButton,
     QWidget,
 )
 
 from transkryptor.asr.engine import (
     DIARIZED_ASR_SHARE,
-    PROMPT_MAX_CHARS,
     DecodingOptions,
     build_hotwords,
     compose_prompt,
 )
-from transkryptor.asr.models import DIARIZATION_MODEL, format_size
-from transkryptor.asr.results import (
-    SegmentResult,
-    TranscriptionResult,
-    draft_text,
-    format_timestamp,
-)
-from transkryptor.asr.system import total_memory_bytes
+from transkryptor.asr.models import DIARIZATION_MODEL
+from transkryptor.asr.results import TranscriptionResult, draft_text
 from transkryptor.asr.worker import AsrWorker
 from transkryptor.errors import AppError
 from transkryptor.i18n import tr
-from transkryptor.settings import AsrSettings, split_vocabulary
+from transkryptor.settings import AsrSettings
 from transkryptor.ui import icons
+from transkryptor.ui.asr_context_box import ContextBox
 from transkryptor.ui.asr_model_section import ModelSection
 from transkryptor.ui.asr_questionnaire import QuestionnaireBox
+from transkryptor.ui.asr_segment_list import SegmentList
 from transkryptor.ui.asr_speakers_box import (
     COUNT_ACTIVE,
     COUNT_DIARIZE_OFF,
@@ -67,19 +58,16 @@ from transkryptor.ui.asr_speakers_box import (
 )
 from transkryptor.ui.asr_transcribe_thread import (
     TranscribeThread,
+    confirm_memory,
     device_text,
+    log_finish,
     log_start,
 )
 from transkryptor.ui.asr_widgets import AutoHideLabel, Collapsible, step
 from transkryptor.ui.messages import show_error
-from transkryptor.ui.theme import set_props, tokens
+from transkryptor.ui.theme import set_props
 
 logger = logging.getLogger(__name__)
-
-# Segmenty poniżej tej pewności są wyróżnione jako warte uważnego odsłuchu.
-LOW_CONFIDENCE = 0.6
-# Czasy po VAD bywają przesunięte o ułamki sekundy - start nieco wcześniej.
-DEFAULT_SEGMENT_PREROLL_MS = 500
 
 
 class TranscriptionSection(QObject):
@@ -131,23 +119,12 @@ class TranscriptionSection(QObject):
         self._last_model_key: str | None = None
         self._running_model_key: str | None = None
         self._audio_available = False
-        self._segment_preroll_ms = DEFAULT_SEGMENT_PREROLL_MS
-        self._device = "auto"
-        self._chunked = False
-        self._word_timestamps = True
-        self._verbatim = True
-        self._diarize = True
-        self._diarize_speakers = 0
-        self._qa_layout = False
+        # Liczba mówców 0 (auto), dopóki panel nie dostanie ustawień.
+        self._settings = AsrSettings(diarize_speakers=0)
         self._diarizing = False
-        self._global_vocabulary: tuple[str, ...] = ()
-        self._context_default = ""
-        self._updating = False
 
         self._build_context_widgets()
         self._build_transcribe_widgets()
-        self.context_edit.textChanged.connect(self._on_context_edited)
-        self.vocabulary_edit.textChanged.connect(self._on_context_edited)
         self.speakers_box.count_changed.connect(self._on_speakers_selected)
         self.speakers_box.edit_requested.connect(self.speakers_edit_requested)
         self.transcribe_button.clicked.connect(self._on_transcribe_clicked)
@@ -159,26 +136,11 @@ class TranscriptionSection(QObject):
                 self._last_result if self._last_result is not None else self._last_draft
             )
         )
-        self.segments_list.itemClicked.connect(self._on_segment_activated)
-        self.segments_list.itemActivated.connect(self._on_segment_activated)
-        self._update_context_counter()
-        self._update_vocabulary_hint()
+        self.segments_list.seek_requested.connect(self.seek_requested)
 
     def _build_context_widgets(self) -> None:
-        self.context_edit = QLineEdit()
-        self.context_edit.setMaxLength(PROMPT_MAX_CHARS)
-        self.context_edit.setPlaceholderText(tr("asr.context.placeholder"))
-        self.context_edit.setToolTip(tr("asr.context.tooltip"))
-        self.context_counter = QLabel()
-        set_props(self.context_counter, role="muted")
-        self.vocabulary_edit = QPlainTextEdit()
-        self.vocabulary_edit.setPlaceholderText(tr("asr.vocabulary.placeholder"))
-        self.vocabulary_edit.setToolTip(tr("asr.vocabulary.tooltip"))
-        self.vocabulary_edit.setTabChangesFocus(True)
-        self.vocabulary_edit.setFixedHeight(64)
-        self.vocabulary_hint = QLabel()
-        self.vocabulary_hint.setWordWrap(True)
-        set_props(self.vocabulary_hint, role="muted")
+        self.context = ContextBox(self)
+        self.context.changed.connect(self.context_changed)
         self.questionnaire_box = QuestionnaireBox()
         self.questionnaire_box.changed.connect(self.context_changed)
         # Rozmówcy i liczba mówców - widoczne zawsze (zgł. #56); zmiana
@@ -213,14 +175,7 @@ class TranscriptionSection(QObject):
         icons.set_icon(self.reinsert_draft_button, "redo", "text", "text_muted")
         self.reinsert_draft_button.setToolTip(tr("asr.reinsert.tooltip"))
         self.reinsert_draft_button.setEnabled(False)
-        self.segments_list = QListWidget()
-        self.segments_list.setObjectName("asr_segments_list")
-        self.segments_list.setToolTip(tr("asr.segments.tooltip"))
-        self.segments_list.setMinimumHeight(110)
-        self.segments_list.setWordWrap(True)
-        self.segments_list.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        )
+        self.segments_list = SegmentList()
 
     def build_step(self, recording: QWidget) -> QWidget:
         """Krok 3 panelu: dane nagrania, kwestionariusz, mówcy i transkrypcja.
@@ -232,20 +187,8 @@ class TranscriptionSection(QObject):
         transcribe_row = QHBoxLayout()
         transcribe_row.addWidget(self.transcribe_button, stretch=1)
         transcribe_row.addWidget(self.cancel_transcribe_button)
-        context_header = QHBoxLayout()
-        context_header.addWidget(QLabel(tr("asr.context")), stretch=1)
-        context_header.addWidget(self.context_counter)
         self.more_options = Collapsible(
-            "asr_more",
-            tr("asr.more"),
-            [
-                context_header,
-                self.context_edit,
-                QLabel(tr("asr.vocabulary")),
-                self.vocabulary_edit,
-                self.vocabulary_hint,
-                self.fragment_button,
-            ],
+            "asr_more", tr("asr.more"), [*self.context.rows(), self.fragment_button]
         )
         self.more_options.toggle.setToolTip(tr("asr.more.tooltip"))
         return step(
@@ -277,124 +220,66 @@ class TranscriptionSection(QObject):
 
     def apply_settings(self, settings: AsrSettings) -> None:
         """Urządzenie, dzielenie na fragmenty, mówcy i słownik globalny."""
-        self._device = settings.device
-        self._chunked = settings.chunked
-        self._word_timestamps = settings.word_timestamps
-        self._verbatim = settings.verbatim
-        self._diarize = settings.diarize
-        self._diarize_speakers = settings.diarize_speakers
-        self._qa_layout = settings.qa_layout
+        self._settings = settings
         self.qa_layout_check.blockSignals(True)
         self.qa_layout_check.setChecked(settings.qa_layout)
         self.qa_layout_check.blockSignals(False)
-        self._global_vocabulary = settings.vocabulary_words
-        self._update_vocabulary_hint()
+        self.context.set_global_vocabulary(settings.vocabulary_words)
         self.update_speakers()
 
     def update_speakers(self) -> None:
         """Liczba mówców: aktywna tylko, gdy podział na mówców zadziała."""
-        if self._qa_layout:
+        if self._settings.qa_layout:
             reason = COUNT_QA_LAYOUT
-        elif not self._diarize:
+        elif not self._settings.diarize:
             reason = COUNT_DIARIZE_OFF
         elif not self._models.diarization_ready():
             reason = COUNT_NO_MODEL
         else:
             reason = COUNT_ACTIVE
         self.speakers_box.set_count_state(reason)
-        self.speakers_box.set_count(self._diarize_speakers)
+        self.speakers_box.set_count(self._settings.diarize_speakers)
 
     def set_speakers_legend(self, text: str) -> None:
         """Legenda mówców dokumentu pokazywana przy liczbie mówców."""
         self.speakers_box.set_legend(text)
 
     def _on_speakers_selected(self, count: int) -> None:
-        self._diarize_speakers = count
+        self._settings = replace(self._settings, diarize_speakers=count)
         self.speakers_changed.emit(count)
 
     def _on_qa_layout_toggled(self, checked: bool) -> None:
-        self._qa_layout = checked
+        self._settings = replace(self._settings, qa_layout=checked)
         self.update_speakers()
         self.qa_layout_changed.emit(checked)
 
     def set_segment_preroll_ms(self, preroll_ms: int) -> None:
         """Ile przed początkiem segmentu startuje odsłuch (z ustawień)."""
-        self._segment_preroll_ms = max(0, preroll_ms)
+        self.segments_list.set_preroll_ms(preroll_ms)
 
     # --- kontekst i słownik --------------------------------------------------
-
-    def asr_context(self) -> tuple[str, tuple[str, ...]]:
-        """Kontekst nagrania i słownik projektu (do zapisu w projekcie)."""
-        return (
-            self.context_edit.text().strip(),
-            split_vocabulary(self.vocabulary_edit.toPlainText()),
-        )
-
-    def set_asr_context(self, prompt: str, vocabulary: tuple[str, ...]) -> None:
-        """Odtwarza kontekst i słownik projektu bez emitowania zmian."""
-        self._updating = True
-        try:
-            self.context_edit.setText(prompt[:PROMPT_MAX_CHARS])
-            self.vocabulary_edit.setPlainText("\n".join(vocabulary))
-        finally:
-            self._updating = False
-        self._context_default = ""
-        self._update_context_counter()
-
-    def set_context_default(self, text: str) -> None:
-        """Podpowiedź kontekstu z metryczki.
-
-        Zastępuje pole tylko, gdy jest puste albo zawiera poprzednią
-        podpowiedź - tekst wpisany przez użytkownika zostaje.
-        """
-        text = text[:PROMPT_MAX_CHARS]
-        current = self.context_edit.text()
-        if current and current != self._context_default:
-            return
-        self._context_default = text
-        if current != text:
-            self._updating = True
-            try:
-                self.context_edit.setText(text)
-            finally:
-                self._updating = False
-            self._update_context_counter()
-            self.context_changed.emit()
 
     def decoding_options(self) -> DecodingOptions:
         """Parametry dla Whispera: urządzenie, kontekst i suma słowników.
 
         Podział na mówców - gdy włączony w ustawieniach i model jest pobrany.
         """
-        prompt, vocabulary = self.asr_context()
+        prompt, vocabulary = self.context.values()
         diarization = self._models.manager.with_model(DIARIZATION_MODEL)
         # Układ „pytanie - odpowiedź” zastępuje podział według głosu.
-        diarize = self._diarize and not self._qa_layout and diarization.is_downloaded()
+        settings = self._settings
+        diarize = (
+            settings.diarize and not settings.qa_layout and diarization.is_downloaded()
+        )
         return DecodingOptions(
-            device=self._device,
-            initial_prompt=compose_prompt(prompt, verbatim=self._verbatim),
-            hotwords=build_hotwords(self._global_vocabulary, vocabulary),
-            chunked=self._chunked,
-            word_timestamps=self._word_timestamps,
+            device=settings.device,
+            initial_prompt=compose_prompt(prompt, verbatim=settings.verbatim),
+            hotwords=build_hotwords(self.context.global_vocabulary, vocabulary),
+            chunked=settings.chunked,
+            word_timestamps=settings.word_timestamps,
             diarize=diarize,
             diarization_dir=diarization.model_dir if diarize else None,
-            speakers=self._diarize_speakers or None,
-        )
-
-    def _on_context_edited(self) -> None:
-        self._update_context_counter()
-        if not self._updating:
-            self.context_changed.emit()
-
-    def _update_context_counter(self) -> None:
-        self.context_counter.setText(
-            f"{len(self.context_edit.text())}/{PROMPT_MAX_CHARS}"
-        )
-
-    def _update_vocabulary_hint(self) -> None:
-        count = len(self._global_vocabulary)
-        self.vocabulary_hint.setText(
-            tr("asr.vocabulary.global", count=count, limit=PROMPT_MAX_CHARS)
+            speakers=settings.diarize_speakers or None,
         )
 
     # --- nagranie i segmenty -------------------------------------------------
@@ -417,24 +302,6 @@ class TranscriptionSection(QObject):
         )
         self.transcribe_button.setEnabled(available)
         self.fragment_button.setEnabled(available)
-
-    def _on_segment_activated(self, item: QListWidgetItem) -> None:
-        start_ms = item.data(Qt.ItemDataRole.UserRole)
-        if isinstance(start_ms, int):
-            self.seek_requested.emit(max(0, start_ms - self._segment_preroll_ms))
-
-    def _on_segment_ready(self, segment: SegmentResult) -> None:
-        item = QListWidgetItem(
-            f"{format_timestamp(segment.start_s)}-{format_timestamp(segment.end_s)} "
-            f"({segment.confidence:.0%}) {segment.text.strip()}"
-        )
-        item.setData(Qt.ItemDataRole.UserRole, int(segment.start_s * 1000))
-        if segment.confidence < LOW_CONFIDENCE:
-            # Ikona obok koloru: niska pewność widoczna bez rozróżniania barw.
-            item.setIcon(icons.icon("alert", tokens().warning))
-            item.setForeground(QColor(tokens().warning))
-            item.setToolTip(tr("asr.low_confidence.tooltip"))
-        self.segments_list.addItem(item)
 
     # --- transkrypcja --------------------------------------------------------
 
@@ -474,7 +341,7 @@ class TranscriptionSection(QObject):
         if audio_path is None:
             self.transcribe_status_label.setText(tr("asr.no_audio"))
             return
-        if not self._confirm_memory():
+        if not confirm_memory(self._parent, self._models.model):
             return
         self._fragment_mode = fragment
         self.transcribe_button.setEnabled(False)
@@ -490,7 +357,7 @@ class TranscriptionSection(QObject):
         self._transcribe_started = time.monotonic()
         thread = self.create_thread(audio_path, options, self)
         if not self._fragment_mode:
-            thread.segment_ready.connect(self._on_segment_ready)
+            thread.segment_ready.connect(self.segments_list.add_segment)
         thread.progressed.connect(self._on_transcribe_progress)
         thread.succeeded.connect(self._on_transcribe_succeeded)
         thread.failed.connect(self._on_transcribe_failed)
@@ -520,26 +387,6 @@ class TranscriptionSection(QObject):
             options=options,
         )
 
-    def _confirm_memory(self) -> bool:
-        """Ostrzega, gdy model wymaga więcej RAM, niż ma komputer."""
-        model = self._models.model
-        memory = total_memory_bytes()
-        if memory is None or memory >= model.min_ram_bytes:
-            return True
-        answer = QMessageBox.question(
-            self._parent,
-            tr("asr.memory.title"),
-            tr(
-                "asr.memory.warning",
-                model=model.display_name,
-                required=format_size(model.min_ram_bytes),
-                available=format_size(memory),
-            ),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        return answer == QMessageBox.StandardButton.Yes
-
     def _on_transcribe_progress(self, fraction: float) -> None:
         key = (
             "asr.diarizing.percent"
@@ -550,15 +397,7 @@ class TranscriptionSection(QObject):
         self.transcription_progress.emit(fraction)
 
     def _on_transcribe_succeeded(self, result: TranscriptionResult) -> None:
-        logger.info(
-            "Transcription finished in %.1f s: %d segments, device=%s%s, "
-            "speakers=%d",
-            self._transcription_seconds(),
-            len(result.segments),
-            result.device,
-            f" (GPU fallback: {result.device_note})" if result.device_note else "",
-            len({s.speaker for s in result.segments if s.speaker is not None}),
-        )
+        log_finish(result, self._transcription_seconds())
         self._finish_transcribe()
         if self._fragment_mode:
             self.device_label.setText(device_text(result))
@@ -635,7 +474,7 @@ class TranscriptionSection(QObject):
         self._last_draft = draft_text(result) if result is not None else ""
         if result is not None:
             for segment in result.segments:
-                self._on_segment_ready(segment)
+                self.segments_list.add_segment(segment)
         self.reinsert_draft_button.setEnabled(bool(self._last_draft.strip()))
         self.transcribe_status_label.setText(
             tr("asr.restored") if self._last_draft.strip() else ""

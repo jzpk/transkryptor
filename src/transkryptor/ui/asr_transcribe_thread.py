@@ -7,12 +7,14 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal
+from PySide6.QtWidgets import QMessageBox, QWidget
 
 from transkryptor import diagnostics
 from transkryptor.asr import engine
 from transkryptor.asr.engine import DecodingOptions
-from transkryptor.asr.models import AsrModelInfo
+from transkryptor.asr.models import AsrModelInfo, format_size
 from transkryptor.asr.results import TranscriptionResult
+from transkryptor.asr.system import total_memory_bytes
 from transkryptor.errors import AppError
 from transkryptor.i18n import tr
 
@@ -93,6 +95,37 @@ def log_start(model: AsrModelInfo, audio_path: Path, options: DecodingOptions) -
         bool(options.initial_prompt),
         bool(options.hotwords),
     )
+
+
+def log_finish(result: TranscriptionResult, seconds: float) -> None:
+    logger.info(
+        "Transcription finished in %.1f s: %d segments, device=%s%s, speakers=%d",
+        seconds,
+        len(result.segments),
+        result.device,
+        f" (GPU fallback: {result.device_note})" if result.device_note else "",
+        len({s.speaker for s in result.segments if s.speaker is not None}),
+    )
+
+
+def confirm_memory(parent: QWidget, model: AsrModelInfo) -> bool:
+    """Ostrzega, gdy model wymaga więcej RAM, niż ma komputer."""
+    memory = total_memory_bytes()
+    if memory is None or memory >= model.min_ram_bytes:
+        return True
+    answer = QMessageBox.question(
+        parent,
+        tr("asr.memory.title"),
+        tr(
+            "asr.memory.warning",
+            model=model.display_name,
+            required=format_size(model.min_ram_bytes),
+            available=format_size(memory),
+        ),
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.No,
+    )
+    return answer == QMessageBox.StandardButton.Yes
 
 
 def device_text(result: TranscriptionResult) -> str:

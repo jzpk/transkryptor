@@ -19,8 +19,8 @@ from dataclasses import dataclass, replace
 from transkryptor.document.pack import PackSettings
 from transkryptor.notation.ellipsis import EllipsisStyle
 from transkryptor.notation.rules import PhoneticRule, builtin_codes, parse_rules
-from transkryptor.settings import (
-    Settings,
+from transkryptor.settings import Settings
+from transkryptor.settings_values import (
     decode_bool_map,
     decode_snippets,
     encode_bool_map,

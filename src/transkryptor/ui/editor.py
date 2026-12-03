@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
@@ -23,9 +23,7 @@ from PySide6.QtGui import (
     QHelpEvent,
     QKeyEvent,
     QMouseEvent,
-    QPainter,
     QPaintEvent,
-    QPolygonF,
     QResizeEvent,
     QTextBlock,
     QTextBlockFormat,
@@ -38,36 +36,20 @@ from PySide6.QtWidgets import QMenu, QTextEdit, QToolTip
 from transkryptor.document.model import Document
 from transkryptor.i18n import tr
 from transkryptor.settings import EditorSettings
+from transkryptor.ui import editor_document as content
 from transkryptor.ui.fonts import text_font_family
-from transkryptor.ui.highlights import (
-    REVIEW_LAYER,
-    SEARCH_LAYER,
-    HighlightLayers,
-)
+from transkryptor.ui.highlights import REVIEW_LAYER, HighlightLayers
 from transkryptor.ui.highlights import background as highlight
 from transkryptor.ui.markers import ASIDE_TEXT, mark_selection
-from transkryptor.ui.positions import PositionMap, utf16_len
-from transkryptor.ui.speaker_gutter import (
-    SPEAKER_PROPERTY,
-    SpeakerGutter,
-    block_speaker,
-)
+from transkryptor.ui.point_markers import PointMarkers
+from transkryptor.ui.positions import PositionMap
+from transkryptor.ui.speaker_gutter import SpeakerGutter, block_speaker
 
 # Półprzezroczyste tło czytelne w jasnym i ciemnym motywie.
 REVIEW_HIGHLIGHT = QColor(255, 200, 0, 90)
 
-# Warstwy podświetleń i ``highlight`` są w ``ui/highlights.py``; nazwy
-# re-eksportowane dla zgodności importów.
-__all__ = ["REVIEW_LAYER", "SEARCH_LAYER", "TranscriptionEditor", "highlight"]
-
 # Tekst transkrypcji czyta się godzinami - większy niż reszta interfejsu.
 EDITOR_FONT_SCALE = 1.25
-
-# ``toRawText`` zachowuje znaki specjalne Qt; separatory akapitów, wierszy
-# i ramek zamieniamy 1:1 na ``\n`` (jak ``toPlainText``), ale NBSP zostaje.
-_RAW_SEPARATORS = str.maketrans(
-    {"\u2029": "\n", "\u2028": "\n", "\ufdd0": "\n", "\ufdd1": "\n"}
-)
 
 
 class TranscriptionEditor(QTextEdit):
@@ -98,8 +80,7 @@ class TranscriptionEditor(QTextEdit):
         self.tooltip_providers: list[Callable[[int], str | None]] = []
         self.context_menu_extenders: list[Callable[[QMenu, int], None]] = []
         # Punktowe znaczniki rysowane nad tekstem (ręczne znaczniki czasu).
-        self._point_markers: list[QTextCursor] = []
-        self._point_marker_color = QColor("#888888")
+        self._point_markers = PointMarkers(self.viewport(), self.cursorRect)
         # Autouzupełnianie: obsługa klawisza przed edytorem (True = obsłużony)
         # i powiadomienie po wpisaniu znaku.
         self.key_filter: Callable[[QKeyEvent], bool] | None = None
@@ -198,9 +179,7 @@ class TranscriptionEditor(QTextEdit):
 
         Jak podświetlenia należą do widoku: nie są tekstem ani formatem.
         """
-        self._point_markers = list(cursors)
-        self._point_marker_color = QColor(color)
-        self.viewport().update()
+        self._point_markers.set(cursors, color)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
@@ -209,30 +188,7 @@ class TranscriptionEditor(QTextEdit):
     def paintEvent(self, event: QPaintEvent) -> None:
         super().paintEvent(event)
         self._speaker_gutter.update()
-        if not self._point_markers:
-            return
-        painter = QPainter(self.viewport())
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(self._point_marker_color)
-        area = event.rect()
-        for cursor in self._point_markers:
-            rect = self.cursorRect(cursor)
-            if not rect.intersects(area):
-                continue
-            x, top = float(rect.x()), float(rect.top())
-            size = max(4.0, rect.height() / 4)
-            painter.drawPolygon(
-                QPolygonF(
-                    [
-                        QPointF(x - size / 2, top),
-                        QPointF(x + size / 2, top),
-                        QPointF(x, top + size),
-                    ]
-                )
-            )
-            painter.drawRect(int(x), int(top), 1, rect.height())
-        painter.end()
+        self._point_markers.paint(event.rect())
 
     def visible_range(self, positions: PositionMap | None = None) -> tuple[int, int]:
         """Zakres tekstu (pozycje Pythona) widoczny w oknie edytora."""
@@ -267,7 +223,7 @@ class TranscriptionEditor(QTextEdit):
         ``toPlainText()`` zamienia niełamliwą spację na zwykłą, dlatego tekst
         dla modelu, walidacji i wyszukiwania pochodzi stąd.
         """
-        return self.document().toRawText().translate(_RAW_SEPARATORS)
+        return content.plain_text(self.document())
 
     def position_map(self) -> PositionMap:
         """Przeliczenie pozycji dla bieżącego tekstu edytora."""
@@ -278,17 +234,8 @@ class TranscriptionEditor(QTextEdit):
         cursor = self.textCursor()
         if not cursor.hasSelection():
             return
-        is_superscript = (
-            cursor.charFormat().verticalAlignment()
-            == QTextCharFormat.VerticalAlignment.AlignSuperScript
-        )
-        new_format = QTextCharFormat()
-        new_format.setVerticalAlignment(
-            QTextCharFormat.VerticalAlignment.AlignNormal
-            if is_superscript
-            else QTextCharFormat.VerticalAlignment.AlignSuperScript
-        )
-        cursor.mergeCharFormat(new_format)
+        superscript = content.is_superscript(cursor.charFormat())
+        cursor.mergeCharFormat(content.alignment_format(not superscript))
 
     def insert_marker(self, text: str) -> None:
         """Wstawia marker przy zaznaczeniu (bez usuwania go) albo w miejscu kursora.
@@ -321,7 +268,7 @@ class TranscriptionEditor(QTextEdit):
             start = max(end - replace_before, 0)
             cursor.setPosition(positions.to_qt(start))
             cursor.setPosition(positions.to_qt(end), QTextCursor.MoveMode.KeepAnchor)
-        self._replace_tracked(cursor, text, superscript_ranges)
+        content.replace_tracked(self.document(), cursor, text, superscript_ranges)
         cursor.endEditBlock()
         cursor.clearSelection()
         self.setTextCursor(cursor)
@@ -353,13 +300,7 @@ class TranscriptionEditor(QTextEdit):
             cursor.setBlockFormat(QTextBlockFormat())
         start = cursor.position()
         cursor.insertText(text, QTextCharFormat())
-        block = self.document().findBlock(start)
-        for key in line_speakers:
-            if not block.isValid():
-                break
-            if key is not None:
-                _set_block_speaker(block, key)
-            block = block.next()
+        content.set_line_speakers(self.document(), start, line_speakers)
         cursor.endEditBlock()
         cursor.setPosition(start)
         self.setTextCursor(cursor)
@@ -383,14 +324,10 @@ class TranscriptionEditor(QTextEdit):
         for index, key in (paragraph_speakers or {}).items():
             block = self.document().findBlockByNumber(index)
             if block.isValid():
-                _set_block_speaker(block, key)
-        superscript_format = QTextCharFormat()
-        superscript_format.setVerticalAlignment(
-            QTextCharFormat.VerticalAlignment.AlignSuperScript
+                content.set_block_speaker(block, key)
+        content.apply_superscript(
+            self.document(), superscript_ranges, PositionMap(text)
         )
-        positions = PositionMap(text)
-        for start, end in superscript_ranges:
-            self.track_range(start, end, positions).mergeCharFormat(superscript_format)
         self.document().clearUndoRedoStacks()
         cursor = self.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.Start)
@@ -398,19 +335,6 @@ class TranscriptionEditor(QTextEdit):
         self.refresh_speakers()
 
     # --- mówcy akapitów (faza 12) -----------------------------------------
-
-    def selected_blocks(self, cursor: QTextCursor | None = None) -> list[QTextBlock]:
-        """Akapity objęte zaznaczeniem (albo akapit kursora)."""
-        if cursor is None:
-            cursor = self.textCursor()
-        document = self.document()
-        block = document.findBlock(cursor.selectionStart())
-        last = document.findBlock(cursor.selectionEnd())
-        blocks = [block]
-        while block != last and block.isValid():
-            block = block.next()
-            blocks.append(block)
-        return [b for b in blocks if b.isValid()]
 
     def set_paragraph_speaker(
         self, key: str | None, blocks: list[QTextBlock] | None = None
@@ -421,16 +345,14 @@ class TranscriptionEditor(QTextEdit):
         (przełącznik). ``key=None`` usuwa mówcę.
         """
         if blocks is None:
-            blocks = self.selected_blocks()
+            blocks = content.selected_blocks(self.document(), self.textCursor())
         if not blocks:
             return
         if key is not None and all(block_speaker(b) == key for b in blocks):
             key = None
-        edit = QTextCursor(self.document())
-        edit.beginEditBlock()
-        for block in blocks:
-            _set_block_speaker(block, key)
-        edit.endEditBlock()
+        content.set_speakers_in_one_step(
+            self.document(), ((block, key) for block in blocks)
+        )
         self.refresh_speakers()
 
     def assign_paragraph_speakers(
@@ -444,54 +366,24 @@ class TranscriptionEditor(QTextEdit):
         """
         if text is None:
             text = self.plain_text()
-        positions = PositionMap(text)
-        paragraph_start = text.rfind("\n", 0, start) + 1
-        for key in keys:
-            block = self.document().findBlock(positions.to_qt(paragraph_start))
-            if block.isValid() and block_speaker(block) != key:
-                _set_block_speaker(block, key)
-            next_start = text.find("\n", paragraph_start)
-            if next_start < 0:
-                break
-            paragraph_start = next_start + 1
+        content.assign_paragraph_speakers(self.document(), text, start, keys)
         self.refresh_speakers()
 
     def remap_speakers(self, mapping: dict[str, str | None]) -> None:
         """Zmienia klucze mówców w akapitach (None usuwa przypisanie)."""
-        blocks = [
-            block
-            for block in self._blocks()
+        changes = [
+            (block, mapping[key])
+            for block in content.document_blocks(self.document())
             if (key := block_speaker(block)) is not None and key in mapping
         ]
-        if not blocks:
+        if not changes:
             return
-        edit = QTextCursor(self.document())
-        edit.beginEditBlock()
-        for block in blocks:
-            _set_block_speaker(block, mapping[block_speaker(block) or ""])
-        edit.endEditBlock()
+        content.set_speakers_in_one_step(self.document(), changes)
         self.refresh_speakers()
 
     def paragraph_speakers(self, text: str | None = None) -> dict[int, str]:
-        """Indeks akapitu (w ``plain_text``) → klucz mówcy.
-
-        Akapity tekstu rozdziela ``\n``; blok Qt może zawierać łamanie wiersza
-        (``Shift+Enter``), więc indeks liczy się po znakach nowej linii.
-        """
-        assigned = [
-            (block.position(), key)
-            for block in self._blocks()
-            if (key := block_speaker(block)) is not None
-        ]
-        if not assigned:
-            return {}
-        if text is None:
-            text = self.plain_text()
-        positions = PositionMap(text)
-        return {
-            text.count("\n", 0, positions.to_py(position)): key
-            for position, key in assigned
-        }
+        """Indeks akapitu (w ``plain_text``) → klucz mówcy."""
+        return content.paragraph_speakers(self.document(), text)
 
     def speaker_at(self, position: int) -> str | None:
         """Mówca akapitu zawierającego pozycję (punkty kodowe)."""
@@ -500,23 +392,12 @@ class TranscriptionEditor(QTextEdit):
 
     def refresh_speakers(self) -> None:
         """Dopasowuje kolumnę etykiet do mówców obecnych w tekście."""
-        keys = sorted(
-            {key for block in self._blocks() if (key := block_speaker(block))}
-        )
-        self._speaker_gutter.set_keys(keys)
+        self._speaker_gutter.set_keys(content.speaker_keys(self.document()))
         self._speaker_gutter.update()
 
     @property
     def speaker_gutter(self) -> SpeakerGutter:
         return self._speaker_gutter
-
-    def _blocks(self) -> list[QTextBlock]:
-        blocks: list[QTextBlock] = []
-        block = self.document().begin()
-        while block.isValid():
-            blocks.append(block)
-            block = block.next()
-        return blocks
 
     def _on_speaker_label_clicked(self, block: QTextBlock, global_pos: QPoint) -> None:
         cursor = QTextCursor(block)
@@ -536,7 +417,9 @@ class TranscriptionEditor(QTextEdit):
         """
         if positions is None:
             positions = self.position_map()
-        return self._qt_cursor(positions.to_qt(start), positions.to_qt(end))
+        return content.qt_cursor(
+            self.document(), positions.to_qt(start), positions.to_qt(end)
+        )
 
     def selection_range(
         self, cursor: QTextCursor, positions: PositionMap | None = None
@@ -549,12 +432,6 @@ class TranscriptionEditor(QTextEdit):
             positions.to_py(cursor.selectionEnd()),
         )
 
-    def _qt_cursor(self, start: int, end: int) -> QTextCursor:
-        cursor = QTextCursor(self.document())
-        cursor.setPosition(start)
-        cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
-        return cursor
-
     def apply_tracked_replacements(
         self,
         replacements: list[tuple[QTextCursor, str, tuple[tuple[int, int], ...]]],
@@ -563,45 +440,19 @@ class TranscriptionEditor(QTextEdit):
 
         Zakresy ``superscript_ranges`` (względem początku zamiany) otrzymują
         format indeksu górnego, a standardowe cofanie (NFR-04) przywraca stan
-        sprzed zastosowania (ACC-12, ACC-15). Po zamianie każdy kursor obejmuje wstawiony tekst, więc nadaje się
-        do podświetlenia i nawigacji podczas przeglądu (REQ-16).
+        sprzed zastosowania (ACC-12, ACC-15). Po zamianie każdy kursor obejmuje
+        wstawiony tekst, więc nadaje się do podświetlenia i nawigacji podczas
+        przeglądu (REQ-16).
         """
         if not replacements:
             return
         block_cursor = QTextCursor(self.document())
         block_cursor.beginEditBlock()
         for cursor, replacement, superscript_ranges in replacements:
-            self._replace_tracked(cursor, replacement, superscript_ranges)
+            content.replace_tracked(
+                self.document(), cursor, replacement, superscript_ranges
+            )
         block_cursor.endEditBlock()
-
-    def _replace_tracked(
-        self,
-        cursor: QTextCursor,
-        replacement: str,
-        superscript_ranges: tuple[tuple[int, int], ...],
-    ) -> None:
-        """Zastępuje zaznaczenie kursora i zaznacza nim wstawiony tekst."""
-        start = cursor.selectionStart()
-        # Zamiennik nie dziedziczy indeksu górnego po sąsiednim znaku - format
-        # nadają wyłącznie ``superscript_ranges``.
-        plain_format = cursor.charFormat()
-        plain_format.setVerticalAlignment(QTextCharFormat.VerticalAlignment.AlignNormal)
-        cursor.insertText(replacement, plain_format)
-        # Zakresy są względne w punktach kodowych zamiennika.
-        positions = PositionMap(replacement)
-        for rel_start, rel_end in superscript_ranges:
-            format_cursor = self._qt_cursor(
-                start + positions.to_qt(rel_start), start + positions.to_qt(rel_end)
-            )
-            superscript_format = QTextCharFormat()
-            superscript_format.setVerticalAlignment(
-                QTextCharFormat.VerticalAlignment.AlignSuperScript
-            )
-            format_cursor.mergeCharFormat(superscript_format)
-        cursor.setPosition(start)
-        cursor.setPosition(
-            start + utf16_len(replacement), QTextCursor.MoveMode.KeepAnchor
-        )
 
     def set_review_highlights(self, cursors: list[QTextCursor]) -> None:
         """Podświetla zakresy do przeglądu (REQ-16).
@@ -633,46 +484,5 @@ class TranscriptionEditor(QTextEdit):
         Zwraca True, gdy dokument się zmienił (rewizja rośnie tylko wtedy).
         """
         text = self.plain_text()
-        ranges = _collect_superscript_ranges(self, PositionMap(text))
+        ranges = content.collect_superscript_ranges(self.document(), PositionMap(text))
         return doc.replace_all(text, ranges, self.paragraph_speakers(text))
-
-
-def _set_block_speaker(block: QTextBlock, key: str | None) -> None:
-    """Ustawia albo usuwa mówcę bloku (edycja dokumentu, z historią cofania)."""
-    block_format = block.blockFormat()
-    if key is None:
-        block_format.clearProperty(SPEAKER_PROPERTY)
-    else:
-        block_format.setProperty(SPEAKER_PROPERTY, key)
-    QTextCursor(block).setBlockFormat(block_format)
-
-
-def _collect_superscript_ranges(
-    editor: QTextEdit, positions: PositionMap
-) -> list[tuple[int, int]]:
-    """Skanuje dokument edytora i zbiera półotwarte zakresy indeksu górnego.
-
-    Zwraca pozycje Pythona; sąsiednie fragmenty scala ``Document``.
-    """
-    ranges: list[tuple[int, int]] = []
-    document = editor.document()
-    block = document.begin()
-    while block.isValid():
-        iterator = block.begin()
-        while not iterator.atEnd():
-            fragment = iterator.fragment()
-            if fragment.isValid() and (
-                fragment.charFormat().verticalAlignment()
-                == QTextCharFormat.VerticalAlignment.AlignSuperScript
-            ):
-                start = fragment.position()
-                ranges.append(
-                    (
-                        positions.to_py(start),
-                        positions.to_py(start + fragment.length()),
-                    )
-                )
-            iterator += 1
-        block = block.next()
-    ranges.sort()
-    return ranges

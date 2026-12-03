@@ -80,18 +80,21 @@ class RulesEditor(QWidget):
         self._user: list[PhoneticRule] = list(user)
         self._document_text = document_text
         self._loading = False
+        self._build_fields()
+        self._build_buttons()
+        self._build_layout()
+        self._connect_signals()
+        self._refresh_list()
+        self.rule_list.setCurrentRow(0 if self.rule_list.count() else -1)
 
-        hint = QLabel(tr("settings.rules.hint", prefix=USER_PREFIX))
-        hint.setWordWrap(True)
-        set_props(hint, role="muted")
-
+    def _build_fields(self) -> None:
+        """Lista reguł, pola formularza reguły, podgląd, trafienia i błąd."""
         self.rule_list = QListWidget()
         self.rule_list.setMinimumHeight(110)
         self.rule_list.setWordWrap(True)
         self.rule_list.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
-        self.rule_list.currentRowChanged.connect(self._on_row_changed)
 
         self.code_edit = QLineEdit()
         self.label_edit = QLineEdit()
@@ -110,6 +113,82 @@ class RulesEditor(QWidget):
         self.auto_check = QCheckBox(tr("settings.rules.auto_apply"))
         self.example_edit = QLineEdit()
         self.description_edit = QLineEdit()
+        self._form_widgets: tuple[QWidget, ...] = (
+            self.code_edit,
+            self.label_edit,
+            self.pattern_edit,
+            self.scope_combo,
+            self.replacement_edit,
+            self.confidence_spin,
+            self.auto_check,
+            self.example_edit,
+            self.description_edit,
+        )
+        self.preview_label = QLabel()
+        self.preview_label.setTextFormat(Qt.TextFormat.RichText)
+        self.preview_label.setWordWrap(True)
+        self.matches_label = QLabel()
+        set_props(self.matches_label, role="muted")
+        self.error_label = QLabel()
+        self.error_label.setWordWrap(True)
+        set_props(self.error_label, tone="warning")
+
+    def _build_buttons(self) -> None:
+        self.add_button = QPushButton(tr("settings.rules.add"))
+        self.remove_button = QPushButton(tr("settings.rules.remove"))
+        self.import_button = QPushButton(tr("settings.rules.import"))
+        self.export_button = QPushButton(tr("settings.rules.export"))
+
+    def _build_form(self) -> QScrollArea:
+        """Formularz reguły; przewija się w niskim oknie zamiast ściskać pola."""
+        form = QFormLayout()
+        form.addRow(tr("settings.rules.code"), self.code_edit)
+        form.addRow(tr("settings.rules.label"), self.label_edit)
+        form.addRow(tr("settings.rules.pattern"), self.pattern_edit)
+        form.addRow(tr("settings.rules.scope"), self.scope_combo)
+        form.addRow(tr("settings.rules.replacement"), self.replacement_edit)
+        form.addRow(tr("settings.rules.confidence"), self.confidence_spin)
+        form.addRow(self.auto_check)
+        form.addRow(tr("settings.rules.example"), self.example_edit)
+        form.addRow(tr("settings.rules.description"), self.description_edit)
+        details = QWidget()
+        details_layout = QVBoxLayout(details)
+        details_layout.setContentsMargins(0, 0, 8, 0)
+        details_layout.addLayout(form)
+        details_layout.addStretch(1)
+        # Formularz przewija się w niskim oknie zamiast ściskać pola.
+        scroll = QScrollArea()
+        scroll.setWidget(details)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        return scroll
+
+    def _build_layout(self) -> None:
+        hint = QLabel(tr("settings.rules.hint", prefix=USER_PREFIX))
+        hint.setWordWrap(True)
+        set_props(hint, role="muted")
+        buttons = QHBoxLayout()
+        for button in (
+            self.add_button,
+            self.remove_button,
+            self.import_button,
+            self.export_button,
+        ):
+            buttons.addWidget(button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.addWidget(hint)
+        layout.addWidget(self.rule_list, stretch=1)
+        layout.addLayout(buttons)
+        # Podgląd nad formularzem - widoczny bez przewijania.
+        layout.addWidget(self.preview_label)
+        layout.addWidget(self.matches_label)
+        layout.addWidget(self.error_label)
+        layout.addWidget(self._build_form(), stretch=2)
+
+    def _connect_signals(self) -> None:
+        self.rule_list.currentRowChanged.connect(self._on_row_changed)
         for edit in (
             self.code_edit,
             self.label_edit,
@@ -122,80 +201,10 @@ class RulesEditor(QWidget):
         self.scope_combo.currentIndexChanged.connect(self._on_form_changed)
         self.confidence_spin.valueChanged.connect(self._on_form_changed)
         self.auto_check.toggled.connect(self._on_form_changed)
-
-        form = QFormLayout()
-        form.addRow(tr("settings.rules.code"), self.code_edit)
-        form.addRow(tr("settings.rules.label"), self.label_edit)
-        form.addRow(tr("settings.rules.pattern"), self.pattern_edit)
-        form.addRow(tr("settings.rules.scope"), self.scope_combo)
-        form.addRow(tr("settings.rules.replacement"), self.replacement_edit)
-        form.addRow(tr("settings.rules.confidence"), self.confidence_spin)
-        form.addRow(self.auto_check)
-        form.addRow(tr("settings.rules.example"), self.example_edit)
-        form.addRow(tr("settings.rules.description"), self.description_edit)
-        self._form_widgets: tuple[QWidget, ...] = (
-            self.code_edit,
-            self.label_edit,
-            self.pattern_edit,
-            self.scope_combo,
-            self.replacement_edit,
-            self.confidence_spin,
-            self.auto_check,
-            self.example_edit,
-            self.description_edit,
-        )
-
-        self.preview_label = QLabel()
-        self.preview_label.setTextFormat(Qt.TextFormat.RichText)
-        self.preview_label.setWordWrap(True)
-        self.matches_label = QLabel()
-        set_props(self.matches_label, role="muted")
-        self.error_label = QLabel()
-        self.error_label.setWordWrap(True)
-        set_props(self.error_label, tone="warning")
-
-        self.add_button = QPushButton(tr("settings.rules.add"))
-        self.remove_button = QPushButton(tr("settings.rules.remove"))
-        self.import_button = QPushButton(tr("settings.rules.import"))
-        self.export_button = QPushButton(tr("settings.rules.export"))
         self.add_button.clicked.connect(self.add_rule)
         self.remove_button.clicked.connect(self.remove_rule)
         self.import_button.clicked.connect(self._on_import)
         self.export_button.clicked.connect(self._on_export)
-        buttons = QHBoxLayout()
-        for button in (
-            self.add_button,
-            self.remove_button,
-            self.import_button,
-            self.export_button,
-        ):
-            buttons.addWidget(button)
-
-        details = QWidget()
-        details_layout = QVBoxLayout(details)
-        details_layout.setContentsMargins(0, 0, 8, 0)
-        details_layout.addLayout(form)
-        details_layout.addStretch(1)
-        # Formularz przewija się w niskim oknie zamiast ściskać pola.
-        scroll = QScrollArea()
-        scroll.setWidget(details)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.addWidget(hint)
-        layout.addWidget(self.rule_list, stretch=1)
-        layout.addLayout(buttons)
-        # Podgląd nad formularzem - widoczny bez przewijania.
-        layout.addWidget(self.preview_label)
-        layout.addWidget(self.matches_label)
-        layout.addWidget(self.error_label)
-        layout.addWidget(scroll, stretch=2)
-
-        self._refresh_list()
-        self.rule_list.setCurrentRow(0 if self.rule_list.count() else -1)
 
     # --- dane ---------------------------------------------------------------
 

@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from transkryptor.i18n import tr
-from transkryptor.settings import Snippet
+from transkryptor.settings_values import Snippet
 from transkryptor.ui.shortcuts import (
     SHORTCUT_ACTIONS,
     effective_shortcuts,

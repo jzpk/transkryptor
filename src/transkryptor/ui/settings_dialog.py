@@ -34,9 +34,9 @@ from transkryptor.ui.log_panel import LogPanel
 from transkryptor.ui.rules_editor import RulesEditor
 from transkryptor.ui.settings_appearance_page import AppearancePage
 from transkryptor.ui.settings_asr_page import AsrPage, models_root
+from transkryptor.ui.settings_metadata_page import MetadataPage
 from transkryptor.ui.settings_pages import (
     ExportPage,
-    MetadataPage,
     NotationPage,
     SettingsPage,
     ShortcutPages,

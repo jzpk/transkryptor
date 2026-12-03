@@ -124,16 +124,16 @@ class TestUncertainNavigation:
         window.asr.insert_draft(words_result())
         place_cursor(window, 0)
         sync = window.sync
-        assert sync.go_to_uncertain(FORWARD)
+        assert sync.uncertain.go_to(FORWARD)
         assert selected(window) == "my"
         assert (
             "Niepewne słowo 1 z 3 (pewność 30%)" in window.statusBar().currentMessage()
         )
         window.shortcut_actions[NEXT_UNCERTAIN_ID].trigger()
         assert selected(window) == "żeśmy"
-        sync.go_to_uncertain(FORWARD)
+        sync.uncertain.go_to(FORWARD)
         assert selected(window) == "do"
-        sync.go_to_uncertain(FORWARD)
+        sync.uncertain.go_to(FORWARD)
         assert selected(window) == "my"
         assert "od drugiego końca" in window.statusBar().currentMessage()
         window.shortcut_actions[PREVIOUS_UNCERTAIN_ID].trigger()
@@ -145,13 +145,13 @@ class TestUncertainNavigation:
         select(window, text.index("żeśmy"), text.index("żeśmy") + 5)
         window.editor.textCursor().insertText("żeźmy")
         place_cursor(window, 0)
-        window.sync.go_to_uncertain(FORWARD)
-        window.sync.go_to_uncertain(FORWARD)
+        window.sync.uncertain.go_to(FORWARD)
+        window.sync.uncertain.go_to(FORWARD)
         assert selected(window) == "do"
 
     def test_without_uncertain_words(self, window) -> None:
         window.session.apply_state(ProjectState(text="sam tekst"), None, None, True)
-        assert not window.sync.go_to_uncertain(FORWARD)
+        assert not window.sync.uncertain.go_to(FORWARD)
         assert window.statusBar().currentMessage() == (
             "W tekście nie ma niepewnych słów."
         )
@@ -165,7 +165,7 @@ class TestUncertainNavigation:
         )
         loaded.asr.insert_draft(words_result())
         place_cursor(loaded, 0)
-        loaded.sync.go_to_uncertain(FORWARD)
+        loaded.sync.uncertain.go_to(FORWARD)
         # „my”: 2/3 s - 4/3 s, z marginesem 150 ms.
         assert played == [(round(2000 / 3) - 150, round(4000 / 3) + 150)]
 

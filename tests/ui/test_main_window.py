@@ -171,7 +171,7 @@ class TestMetadataAndDirtyState:
     def test_mark_exported_clears_dirty_mark(self, qtbot, window) -> None:
         type_text(qtbot, window, "tekst")
         window.document.mark_exported()
-        window._update_title()
+        window.update_title()
         assert not window.windowTitle().endswith("*")
 
 

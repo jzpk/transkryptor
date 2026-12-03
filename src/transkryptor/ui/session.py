@@ -23,7 +23,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
+from PySide6.QtWidgets import QFileDialog, QWidget
 
 from transkryptor import diagnostics
 from transkryptor.document.metadata import (
@@ -53,11 +53,13 @@ from transkryptor.ui.project_state import ProjectAnnotations, ProjectStateMapper
 from transkryptor.ui.recovery import RecoveryController
 from transkryptor.ui.save_location import SaveLocation
 from transkryptor.ui.session_prompts import (
+    AudioChange,
     Discard,
     ask_discard,
     confirm_audio_change,
     confirm_stop_download,
     tell_download_busy,
+    tell_import_summary,
     tell_transcribing,
 )
 from transkryptor.ui.session_views import SessionViews
@@ -273,24 +275,13 @@ class SessionController(QObject):
                 self.document.mark_saved()
 
     def _confirm_audio_change(self, path: str) -> bool:
-        """Pyta tylko, gdy coś zostanie zastąpione: nagranie albo wynik ASR."""
-        has_asr = self._asr_panel.last_result is not None
-        has_anchors = self._sync.has_anchors()
-        has_verified = bool(self._verification.ranges)
-        if (
-            self._player.source_path is None
-            and not has_asr
-            and not has_anchors
-            and not has_verified
-        ):
-            return True
-        return confirm_audio_change(
-            self._parent,
-            Path(path).name,
-            has_asr=has_asr,
-            has_anchors=has_anchors,
-            has_verified=has_verified,
+        change = AudioChange(
+            has_audio=self._player.source_path is not None,
+            has_asr=self._asr_panel.last_result is not None,
+            has_anchors=self._sync.has_anchors(),
+            has_verified=bool(self._verification.ranges),
         )
+        return confirm_audio_change(self._parent, Path(path).name, change)
 
     def can_close(self) -> bool:
         """ACC-10: zamknięcie po potwierdzeniu i bez działającej transkrypcji."""
@@ -496,33 +487,10 @@ class SessionController(QObject):
             show_error(self._parent, tr("session.import_docx.title"), error)
             return False
         self.events.about_to_import.emit()
-        state = ProjectState(
-            text=imported.text,
-            superscript_ranges=tuple(imported.superscript_ranges),
-            author=imported.author,
-            date=imported.date,
-            metadata=imported.metadata,
-            speakers=imported.speakers,
-            paragraph_speakers=imported.paragraph_speakers,
-        )
-        self.apply_state(state, None, None, saved=False)
-        QMessageBox.information(
-            self._parent,
-            tr("session.import_docx.title"),
-            import_summary(Path(path).name, imported.report.lines()),
-        )
+        self.apply_state(imported.project_state(), None, None, saved=False)
+        tell_import_summary(self._parent, Path(path).name, imported.report.lines())
         return True
 
     def offer_recovery(self) -> bool:
         """ACC-30: przy starcie proponuje odzyskanie osieroconych autozapisów."""
         return self._recovery.offer()
-
-
-def import_summary(name: str, skipped: list[str]) -> str:
-    """Treść raportu po imporcie DOCX (pozycje z ``ImportReport.lines``)."""
-    summary = (
-        tr("session.import_docx.skipped", items="\n• ".join(skipped))
-        if skipped
-        else tr("session.import_docx.lossless")
-    )
-    return f"{tr('session.import_docx.summary', name=name)}\n\n{summary}"

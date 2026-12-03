@@ -37,11 +37,10 @@ from transkryptor.notation.rules import PhoneticRule, dumps_rules
 from transkryptor.settings import (
     NotationSettings,
     Settings,
-    Snippet,
     SnippetSettings,
     ValidatorSettings,
-    encode_snippets,
 )
+from transkryptor.settings_values import Snippet, encode_snippets
 
 RULE_A = PhoneticRule("USR-A", {"*": "a"}, "a", "b", 0.5)
 RULE_B = PhoneticRule("USR-B", {"*": "b"}, "b", "c", 0.5)

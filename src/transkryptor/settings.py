@@ -7,13 +7,12 @@ Odczyt nigdy nie rzuca wyjątku: każde brakujące, uszkodzone lub spoza zakresu
 pole dostaje wartość domyślną, a pozostałe pola są zachowane (ACC-18).
 
 Kolejne funkcje dodają własne pola i sekcje: nowe pole w dataclassie
-i wpis w ``_FIELDS`` - bez zmian w mechanizmie zapisu.
+i wpis ``SettingField`` w ``_FIELDS`` - bez zmian w mechanizmie zapisu.
 """
 
 from __future__ import annotations
 
-import json
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
@@ -38,6 +37,14 @@ from transkryptor.i18n import LANGUAGES
 from transkryptor.notation.ellipsis import DEFAULT_ELLIPSIS_STYLE, EllipsisStyle
 from transkryptor.notation.regions import region_keys
 from transkryptor.notation.validator import enabled_codes
+from transkryptor.settings_values import (
+    SettingField,
+    Snippet,
+    coerce,
+    decode_bool_map,
+    decode_shortcut_map,
+    decode_snippets,
+)
 
 SCHEMA_VERSION = 1
 SCHEMA_VERSION_KEY = "schema_version"
@@ -153,26 +160,6 @@ class ValidatorSettings:
         return enabled_codes(self.overrides)
 
 
-def decode_bool_map(raw: str) -> dict[str, bool] | None:
-    """Słownik ``{tekst: bool}`` z JSON; pusty napis → pusty słownik."""
-    if not raw:
-        return {}
-    try:
-        data = json.loads(raw)
-    except ValueError:
-        return None
-    if not isinstance(data, dict) or not all(
-        isinstance(key, str) and isinstance(value, bool) for key, value in data.items()
-    ):
-        return None
-    return data
-
-
-def encode_bool_map(values: Mapping[str, bool]) -> str:
-    """Zapis słownika ``{tekst: bool}``; pusty słownik → pusty napis."""
-    return json.dumps(dict(sorted(values.items()))) if values else ""
-
-
 @dataclass(frozen=True)
 class ShortcutSettings:
     """Skróty różne od domyślnych: JSON ``{id akcji: [skróty]}``.
@@ -189,35 +176,6 @@ class ShortcutSettings:
         return decoded if decoded is not None else {}
 
 
-def decode_shortcut_map(raw: str) -> dict[str, list[str]] | None:
-    if not raw:
-        return {}
-    try:
-        data = json.loads(raw)
-    except ValueError:
-        return None
-    if not isinstance(data, dict) or not all(
-        isinstance(key, str)
-        and isinstance(value, list)
-        and all(isinstance(item, str) for item in value)
-        for key, value in data.items()
-    ):
-        return None
-    return data
-
-
-def encode_shortcut_map(values: Mapping[str, list[str]]) -> str:
-    return json.dumps(dict(sorted(values.items()))) if values else ""
-
-
-@dataclass(frozen=True)
-class Snippet:
-    """Wstawka: tekst w składni ``^x`` (indeks górny) i opcjonalny skrót."""
-
-    text: str
-    shortcut: str = ""
-
-
 @dataclass(frozen=True)
 class SnippetSettings:
     """Wstawki użytkownika: JSON listy ``{"text": …, "shortcut": …}``."""
@@ -228,36 +186,6 @@ class SnippetSettings:
     def snippets(self) -> tuple[Snippet, ...]:
         decoded = decode_snippets(self.spec)
         return decoded if decoded is not None else ()
-
-
-def decode_snippets(raw: str) -> tuple[Snippet, ...] | None:
-    if not raw:
-        return ()
-    try:
-        data = json.loads(raw)
-    except ValueError:
-        return None
-    if not isinstance(data, list):
-        return None
-    snippets: list[Snippet] = []
-    for item in data:
-        if not isinstance(item, dict):
-            return None
-        text = item.get("text")
-        shortcut = item.get("shortcut", "")
-        if not isinstance(text, str) or not text or not isinstance(shortcut, str):
-            return None
-        snippets.append(Snippet(text, shortcut))
-    return tuple(snippets)
-
-
-def encode_snippets(snippets: Iterable[Snippet]) -> str:
-    items = [
-        {"text": snippet.text, "shortcut": snippet.shortcut}
-        for snippet in snippets
-        if snippet.text
-    ]
-    return json.dumps(items, ensure_ascii=False) if items else ""
 
 
 @dataclass(frozen=True)
@@ -405,25 +333,6 @@ class Settings:
     profiles: ProfileSettings = field(default_factory=ProfileSettings)
 
 
-@dataclass(frozen=True)
-class _Field:
-    """Opis pola: sekcja, nazwa atrybutu, typ i zakres dopuszczalnych wartości."""
-
-    section: str
-    name: str
-    kind: type
-    minimum: int | None = None
-    maximum: int | None = None
-    choices: tuple[str, ...] | None = None
-    validate: Callable[[str], bool] | None = None
-    # 0 oznacza wartość domyślną i jest dozwolone poza zakresem.
-    allow_zero: bool = False
-
-    @property
-    def key(self) -> str:
-        return f"{self.section}/{self.name}"
-
-
 SKIP_RANGE_MS = (500, 30_000)
 AUTO_REWIND_RANGE_MS = (0, 10_000)
 SEGMENT_PREROLL_RANGE_MS = (0, 5_000)
@@ -440,80 +349,82 @@ DIARIZE_SPEAKERS_RANGE = (0, 8)  # 0 = automatycznie
 ELLIPSIS_STYLES = tuple(style.value for style in EllipsisStyle)
 MODEL_KEYS = tuple(model.key for model in MODELS)
 
-_FIELDS: tuple[_Field, ...] = (
-    _Field("player", "skip_ms", int, *SKIP_RANGE_MS),
-    _Field("player", "auto_rewind_enabled", bool),
-    _Field("player", "auto_rewind_ms", int, *AUTO_REWIND_RANGE_MS),
-    _Field("player", "segment_preroll_ms", int, *SEGMENT_PREROLL_RANGE_MS),
-    _Field("player", "follow_playback", bool),
-    _Field("player", "waveform_visible", bool),
-    _Field("player", "volume_pct", int, *VOLUME_RANGE_PCT),
-    _Field("player", "normalize_audio", bool),
-    _Field("player", "audio_channel", str, choices=CHANNELS),
-    _Field("player", "highpass_filter", bool),
-    _Field("player", "spectrogram_visible", bool),
-    _Field(
+_FIELDS: tuple[SettingField, ...] = (
+    SettingField("player", "skip_ms", int, *SKIP_RANGE_MS),
+    SettingField("player", "auto_rewind_enabled", bool),
+    SettingField("player", "auto_rewind_ms", int, *AUTO_REWIND_RANGE_MS),
+    SettingField("player", "segment_preroll_ms", int, *SEGMENT_PREROLL_RANGE_MS),
+    SettingField("player", "follow_playback", bool),
+    SettingField("player", "waveform_visible", bool),
+    SettingField("player", "volume_pct", int, *VOLUME_RANGE_PCT),
+    SettingField("player", "normalize_audio", bool),
+    SettingField("player", "audio_channel", str, choices=CHANNELS),
+    SettingField("player", "highpass_filter", bool),
+    SettingField("player", "spectrogram_visible", bool),
+    SettingField(
         "player", "spectrogram_max_hz", int, min(MAX_HZ_CHOICES), max(MAX_HZ_CHOICES)
     ),
-    _Field("player", "spectrogram_window", str, choices=WINDOWS),
-    _Field("editor", "font_family", str),
-    _Field("editor", "font_size_pt", int, *FONT_SIZE_RANGE_PT, allow_zero=True),
-    _Field("editor", "autocomplete", bool),
-    _Field("editor", "warnings_visible", bool),
-    _Field("editor", "zoom_pct", int, *EDITOR_ZOOM_RANGE_PCT),
-    _Field("notation", "ellipsis_style", str, choices=ELLIPSIS_STYLES),
-    _Field(
+    SettingField("player", "spectrogram_window", str, choices=WINDOWS),
+    SettingField("editor", "font_family", str),
+    SettingField("editor", "font_size_pt", int, *FONT_SIZE_RANGE_PT, allow_zero=True),
+    SettingField("editor", "autocomplete", bool),
+    SettingField("editor", "warnings_visible", bool),
+    SettingField("editor", "zoom_pct", int, *EDITOR_ZOOM_RANGE_PCT),
+    SettingField("notation", "ellipsis_style", str, choices=ELLIPSIS_STYLES),
+    SettingField(
         "validator",
         "overrides_spec",
         str,
         validate=lambda raw: decode_bool_map(raw) is not None,
     ),
-    _Field(
+    SettingField(
         "shortcuts",
         "overrides_spec",
         str,
         validate=lambda raw: decode_shortcut_map(raw) is not None,
     ),
-    _Field(
+    SettingField(
         "snippets", "spec", str, validate=lambda raw: decode_snippets(raw) is not None
     ),
-    _Field("project", "autosave_enabled", bool),
-    _Field("project", "autosave_interval_s", int, *AUTOSAVE_INTERVAL_RANGE_S),
-    _Field("project", "daily_goal_min", int, *DAILY_GOAL_RANGE_MIN, allow_zero=True),
-    _Field("project", "save_dir", str),
-    _Field(
+    SettingField("project", "autosave_enabled", bool),
+    SettingField("project", "autosave_interval_s", int, *AUTOSAVE_INTERVAL_RANGE_S),
+    SettingField(
+        "project", "daily_goal_min", int, *DAILY_GOAL_RANGE_MIN, allow_zero=True
+    ),
+    SettingField("project", "save_dir", str),
+    SettingField(
         "metadata",
         "fields_spec",
         str,
         validate=lambda raw: decode_fields(raw) is not None,
     ),
-    _Field("export", "template_path", str),
-    _Field("export", "superscript_mode", str, choices=SUPERSCRIPT_MODES),
-    _Field("export", "untimed_mode", str, choices=UNTIMED_MODES),
-    _Field("export", "last_format", str),
-    _Field("export", "readiness_check", bool),
-    _Field("appearance", "theme", str, choices=THEMES),
-    _Field("appearance", "language", str, choices=LANGUAGE_CHOICES),
-    _Field("appearance", "ui_scale_pct", int, *UI_SCALE_RANGE_PCT),
-    _Field("appearance", "reduce_motion", bool),
-    _Field("asr", "model_key", str, choices=MODEL_KEYS),
-    _Field("asr", "models_root", str),
-    _Field("asr", "device", str, choices=DEVICES),
-    _Field("asr", "vocabulary", str),
-    _Field("asr", "chunked", bool),
-    _Field("asr", "word_timestamps", bool),
-    _Field("asr", "diarize", bool),
-    _Field("asr", "diarize_speakers", int, *DIARIZE_SPEAKERS_RANGE),
-    _Field("asr", "show_uncertain_words", bool),
-    _Field("asr", "word_threshold_pct", int, *WORD_THRESHOLD_RANGE_PCT),
-    _Field("asr", "expand_abbreviations", bool),
-    _Field("asr", "lowercase_plain", bool),
-    _Field("asr", "verbatim", bool),
-    _Field("asr", "qa_layout", bool),
-    _Field("asr", "region", str, choices=region_keys()),
-    _Field("review", "comment_author", str),
-    _Field("tutorial", "show_on_start", bool),
-    _Field("profiles", "active", str),
+    SettingField("export", "template_path", str),
+    SettingField("export", "superscript_mode", str, choices=SUPERSCRIPT_MODES),
+    SettingField("export", "untimed_mode", str, choices=UNTIMED_MODES),
+    SettingField("export", "last_format", str),
+    SettingField("export", "readiness_check", bool),
+    SettingField("appearance", "theme", str, choices=THEMES),
+    SettingField("appearance", "language", str, choices=LANGUAGE_CHOICES),
+    SettingField("appearance", "ui_scale_pct", int, *UI_SCALE_RANGE_PCT),
+    SettingField("appearance", "reduce_motion", bool),
+    SettingField("asr", "model_key", str, choices=MODEL_KEYS),
+    SettingField("asr", "models_root", str),
+    SettingField("asr", "device", str, choices=DEVICES),
+    SettingField("asr", "vocabulary", str),
+    SettingField("asr", "chunked", bool),
+    SettingField("asr", "word_timestamps", bool),
+    SettingField("asr", "diarize", bool),
+    SettingField("asr", "diarize_speakers", int, *DIARIZE_SPEAKERS_RANGE),
+    SettingField("asr", "show_uncertain_words", bool),
+    SettingField("asr", "word_threshold_pct", int, *WORD_THRESHOLD_RANGE_PCT),
+    SettingField("asr", "expand_abbreviations", bool),
+    SettingField("asr", "lowercase_plain", bool),
+    SettingField("asr", "verbatim", bool),
+    SettingField("asr", "qa_layout", bool),
+    SettingField("asr", "region", str, choices=region_keys()),
+    SettingField("review", "comment_author", str),
+    SettingField("tutorial", "show_on_start", bool),
+    SettingField("profiles", "active", str),
 )
 
 
@@ -537,7 +448,7 @@ def from_mapping(mapping: Mapping[str, Any]) -> Settings:
     for spec in _FIELDS:
         if spec.key not in mapping:
             continue
-        value = _coerce(spec, mapping[spec.key])
+        value = coerce(spec, mapping[spec.key])
         if value is not None:
             sections[spec.section][spec.name] = value
     defaults = Settings()
@@ -547,55 +458,6 @@ def from_mapping(mapping: Mapping[str, Any]) -> Settings:
             for name, values in sections.items()
         }
     )
-
-
-def _coerce(spec: _Field, raw: object) -> object | None:
-    """Zwraca poprawną wartość pola albo None (→ wartość domyślna)."""
-    if spec.kind is bool:
-        return _coerce_bool(raw)
-    if spec.kind is str:
-        if not isinstance(raw, str):
-            return None
-        if spec.choices is not None and raw not in spec.choices:
-            return None
-        if spec.validate is not None and not spec.validate(raw):
-            return None
-        return raw
-    number = _coerce_int(raw)
-    if number is None:
-        return None
-    if spec.allow_zero and number == 0:
-        return 0
-    if spec.minimum is not None and number < spec.minimum:
-        return None
-    if spec.maximum is not None and number > spec.maximum:
-        return None
-    return number
-
-
-def _coerce_bool(raw: object) -> bool | None:
-    if isinstance(raw, bool):
-        return raw
-    if isinstance(raw, str):
-        lowered = raw.strip().lower()
-        if lowered in ("true", "1"):
-            return True
-        if lowered in ("false", "0"):
-            return False
-    return None
-
-
-def _coerce_int(raw: object) -> int | None:
-    if isinstance(raw, bool):
-        return None
-    if isinstance(raw, int):
-        return raw
-    if isinstance(raw, str):
-        try:
-            return int(raw.strip())
-        except ValueError:
-            return None
-    return None
 
 
 RECENT_PROJECTS_LIMIT = 8

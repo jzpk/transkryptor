@@ -105,6 +105,6 @@ def test_waveform_hidden_without_recording(qtbot, add_window, audio) -> None:
     window = open_window(qtbot, add_window, audio)
     assert window.waveform.panel.isVisible()
     window.document.mark_exported()
-    window._on_new_document()
+    window.new_document()
     assert not window.waveform.panel.isVisible()
     assert window.waveform.view.envelope is None

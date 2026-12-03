@@ -192,7 +192,8 @@ def test_split_vocabulary_skips_blank_lines() -> None:
 
 
 def test_validator_overrides_round_trip_and_fall_back() -> None:
-    from transkryptor.settings import ValidatorSettings, encode_bool_map
+    from transkryptor.settings import ValidatorSettings
+    from transkryptor.settings_values import encode_bool_map
 
     spec = encode_bool_map({"VAL-11": True, "VAL-07": False})
     settings = Settings(validator=ValidatorSettings(overrides_spec=spec))

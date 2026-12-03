@@ -22,7 +22,7 @@ from transkryptor.document.search import (
     parse_replacement,
 )
 from transkryptor.i18n import tr
-from transkryptor.settings import Snippet
+from transkryptor.settings_values import Snippet
 from transkryptor.ui.editor import TranscriptionEditor
 from transkryptor.ui.shortcuts import SNIPPET_PREFIX, tooltip_with_shortcut
 

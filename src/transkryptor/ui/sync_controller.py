@@ -11,10 +11,8 @@ Obsługuje:
   ``ACTIVE_LAYER``, najwyżej co ``HIGHLIGHT_INTERVAL_MS``) i opcjonalne
   przewijanie edytora za odtwarzaniem;
 - ręczne znaczniki czasu (punkty w tekście, bez wpływu na tekst i DOCX);
-- niepewne słowa ASR: kropkowane podkreślenie (``UNCERTAIN_LAYER``) słów
-  o pewności poniżej progu z ustawień, w widocznej części tekstu; poprawione
-  słowo traci podkreślenie. Skróty „następne/poprzednie niepewne słowo”
-  zaznaczają kolejne takie słowo i odtwarzają je w pętli.
+- niepewne słowa ASR (``ui/uncertain_words.py``): podkreślenie, podpowiedź
+  i nawigacja; wybrane skrótem słowo odtwarza się w pętli.
 
 Kursor segmentu lub słowa, którego tekst usunięto, przestaje być kotwicą.
 """
@@ -43,23 +41,19 @@ from transkryptor.settings import AsrSettings, PlayerSettings
 from transkryptor.ui.editor import TranscriptionEditor
 from transkryptor.ui.highlights import (
     ACTIVE_LAYER,
-    UNCERTAIN_LAYER,
     background,
-    dotted_underline,
 )
-from transkryptor.ui.navigation import step
 from transkryptor.ui.player_bar import PlayerBar
 from transkryptor.ui.positions import PositionMap
 from transkryptor.ui.theme import tokens
 from transkryptor.ui.time_format import format_ms
+from transkryptor.ui.uncertain_words import UncertainWords
 
 # Podświetlenie aktywnego segmentu: najwyżej raz na tyle ms (PERF).
 HIGHLIGHT_INTERVAL_MS = 150
 # Margines tymczasowej pętli słowa - Whisper ucina granice słów.
 WORD_MARGIN_MS = 150
 ACTIVE_ALPHA = 45
-# Podkreślenia niepewnych słów po edycji lub przewinięciu (debounce).
-UNCERTAIN_DEBOUNCE_MS = 200
 
 
 @dataclass
@@ -112,15 +106,13 @@ class SyncController(QObject):
         self._throttle.setSingleShot(True)
         self._throttle.setInterval(HIGHLIGHT_INTERVAL_MS)
         self._throttle.timeout.connect(self._update_active)
-        self._uncertain_timer = QTimer(self)
-        self._uncertain_timer.setSingleShot(True)
-        self._uncertain_timer.setInterval(UNCERTAIN_DEBOUNCE_MS)
-        self._uncertain_timer.timeout.connect(self.update_uncertain)
+        # Niepewne słowa ASR: podkreślenia, podpowiedzi i nawigacja.
+        self.uncertain = UncertainWords(
+            editor, lambda: self._items, asr_settings, show_status, self
+        )
+        self.uncertain.word_selected.connect(self._play_selected_word)
         editor.ctrl_clicked.connect(lambda position: self.play_at(position))
         editor.context_menu_extenders.append(self.extend_context_menu)
-        editor.tooltip_providers.append(self.tooltip_at)
-        editor.document().contentsChanged.connect(self.schedule_uncertain)
-        editor.verticalScrollBar().valueChanged.connect(self.schedule_uncertain)
         player.position_changed.connect(self._on_position_changed)
 
     # --- stan -------------------------------------------------------------
@@ -162,7 +154,7 @@ class SyncController(QObject):
                 item.baseline = item.cursor.selectedText()
             elif item.anchor.source == SEGMENT:
                 item.cursor.setKeepPositionOnInsert(True)
-        self.update_uncertain()
+        self.uncertain.update()
 
     def loosen(self) -> None:
         """Przed zastosowaniem propozycji reguły: segmenty obejmą zamianę na końcu."""
@@ -218,7 +210,7 @@ class SyncController(QObject):
             ],
             QColor(tokens().accent),
         )
-        self.schedule_uncertain()
+        self.uncertain.schedule()
 
     def manual_times_ms(self) -> list[int]:
         """Czasy ręcznych znaczników (dla fali dźwiękowej)."""
@@ -228,114 +220,6 @@ class SyncController(QObject):
 
     def refresh_theme(self) -> None:
         self._rebuild()
-
-    # --- niepewne słowa ------------------------------------------------------
-
-    def schedule_uncertain(self) -> None:
-        if any(item.anchor.source == WORD for item in self._items) or (
-            self._editor.highlight_layer(UNCERTAIN_LAYER)
-        ):
-            self._uncertain_timer.start()
-
-    def _uncertain_items(self, first: int, last: int) -> list[TrackedAnchor]:
-        """Niepoprawione niepewne słowa przecinające zakres pozycji Qt."""
-        settings = self._asr_settings()
-        if not settings.show_uncertain_words:
-            return []
-        threshold = settings.word_threshold
-        return [
-            item
-            for item in self._items
-            if item.anchor.is_uncertain(threshold)
-            and item.cursor.selectionEnd() >= first
-            and item.cursor.selectionStart() <= last
-            and item.alive
-            and not item.edited
-        ]
-
-    def update_uncertain(self) -> None:
-        """Podkreśla niepewne słowa w widocznej części edytora (PERF-06)."""
-        self._uncertain_timer.stop()
-        if not any(item.anchor.source == WORD for item in self._items):
-            self._editor.set_highlight_layer(UNCERTAIN_LAYER, [])
-            return
-        positions = self._editor.position_map()
-        first, last = self._editor.visible_range(positions)
-        color = QColor(tokens().danger)
-        self._editor.set_highlight_layer(
-            UNCERTAIN_LAYER,
-            [
-                dotted_underline(QTextCursor(item.cursor), color)
-                for item in self._uncertain_items(
-                    positions.to_qt(first), positions.to_qt(last)
-                )
-            ],
-        )
-
-    def uncertain_words(self) -> list[str]:
-        """Tekst wszystkich podkreślanych słów (cały dokument; testy)."""
-        return [
-            item.cursor.selectedText()
-            for item in self._uncertain_items(
-                0, self._editor.document().characterCount()
-            )
-        ]
-
-    def uncertain_ranges(self) -> list[tuple[int, int]]:
-        """Zakresy (pozycje Pythona) niepewnych słów w całym dokumencie."""
-        positions = self._editor.position_map()
-        return [
-            self._editor.selection_range(item.cursor, positions)
-            for item in self._uncertain_items(
-                0, self._editor.document().characterCount()
-            )
-        ]
-
-    def go_to_uncertain(self, direction: int) -> bool:
-        """Zaznacza następne (1) albo poprzednie (-1) niepewne słowo.
-
-        Z nagraniem słowo jest od razu odtwarzane w pętli (do pauzy), jak
-        po ``Ctrl+klik``. False - w tekście nie ma niepewnych słów.
-        """
-        items = sorted(
-            self._uncertain_items(0, self._editor.document().characterCount()),
-            key=lambda item: item.cursor.selectionStart(),
-        )
-        cursor = self._editor.textCursor()
-        target = step(
-            [(i.cursor.selectionStart(), i.cursor.selectionEnd()) for i in items],
-            (cursor.selectionStart(), cursor.selectionEnd()),
-            direction,
-        )
-        if target is None:
-            self._show_status(tr("sync.uncertain.none"))
-            return False
-        index, wrapped = target
-        item = items[index]
-        self._editor.setTextCursor(QTextCursor(item.cursor))
-        self._editor.ensureCursorVisible()
-        self._editor.setFocus()
-        message = tr(
-            "sync.uncertain.position",
-            index=index + 1,
-            count=len(items),
-            percent=round((item.anchor.probability or 0.0) * 100),
-        )
-        if wrapped:
-            message = f"{message} - {tr('sync.uncertain.wrapped')}"
-        self._show_status(message)
-        if self._player.source_path is not None and self._bar.has_media:
-            self.play_anchor(item.anchor)
-        return True
-
-    def tooltip_at(self, position: int) -> str | None:
-        positions = self._editor.position_map()
-        qt_position = positions.to_qt(position)
-        for item in self._uncertain_items(qt_position, qt_position):
-            if item.cursor.selectionStart() <= qt_position < item.cursor.selectionEnd():
-                probability = item.anchor.probability or 0.0
-                return tr("sync.uncertain.tooltip", percent=round(probability * 100))
-        return None
 
     # --- odtwarzanie z tekstu ----------------------------------------------
 
@@ -400,6 +284,11 @@ class SyncController(QObject):
     def anchor_at(self, position: int, word_level: bool = True) -> Anchor | None:
         """Kotwica bieżącego tekstu dla pozycji (None - brak)."""
         return anchor_at(self._current(), position, word_level)
+
+    def _play_selected_word(self, anchor: Anchor) -> None:
+        """Słowo wybrane nawigacją po niepewnych słowach - odsłuch w pętli."""
+        if self._player.source_path is not None and self._bar.has_media:
+            self.play_anchor(anchor)
 
     def play_anchor(self, anchor: Anchor) -> bool:
         """Odtwarza nagranie od kotwicy (także spoza bieżącego tekstu)."""

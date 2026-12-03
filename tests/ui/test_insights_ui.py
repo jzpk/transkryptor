@@ -109,7 +109,7 @@ def test_dismissed_proposal_is_saved_in_the_profile(window) -> None:
 def test_create_rule_opens_the_rule_editor(window, monkeypatch) -> None:
     correct_all(window)
     opened: list[PhoneticRule] = []
-    monkeypatch.setattr(window, "edit_new_rule", opened.append)
+    monkeypatch.setattr(window.preferences, "edit_new_rule", opened.append)
     controller = window.analysis.insights
     shown(controller)
     controller.create_rule(0)

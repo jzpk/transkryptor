@@ -1,8 +1,8 @@
 """Karta odtwarzacza nagrań: import, nazwa pliku, transport, pozycja i prędkość.
 
-Menu **Dźwięk** (``SoundMenu``) ustawia głośność i filtry odsłuchu
-(``audio/processing.py``); przefiltrowaną kopię nagrania przygotowuje
-``ui/audio_filters.py``.
+Menu **Dźwięk** (``SoundMenu`` w ``ui/player_menus.py``) ustawia głośność
+i filtry odsłuchu (``audio/processing.py``); przefiltrowaną kopię nagrania
+przygotowuje ``ui/audio_filters.py``.
 
 UI jedynie steruje modułem ``audio`` i prezentuje jego stan; nie zawiera
 logiki odczytu plików. Publiczne metody (``toggle_play``, ``skip``,
@@ -12,10 +12,7 @@ przyciski karty, jak i skróty klawiaturowe z ``ui/shortcuts.py``.
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -23,23 +20,20 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QMenu,
     QPushButton,
     QSlider,
-    QToolButton,
     QVBoxLayout,
     QWidget,
-    QWidgetAction,
 )
 
 from transkryptor.audio.formats import SUPPORTED_FORMATS_LABEL, file_dialog_filter
 from transkryptor.audio.player import AudioPlayer
-from transkryptor.audio.processing import CHANNELS
 from transkryptor.document.project import PlayerState
 from transkryptor.i18n import tr
 from transkryptor.settings import PlayerSettings
 from transkryptor.ui import icons
 from transkryptor.ui.layout import shrinkable
+from transkryptor.ui.player_menus import SoundMenu, VerificationButton, menu_button
 from transkryptor.ui.shortcuts import (
     LOOP_A,
     LOOP_B,
@@ -66,101 +60,6 @@ DEFAULT_RATE_INDEX = 2  # 1x
 
 def _clamp(value: int | None, maximum: int) -> int | None:
     return None if value is None else max(0, min(value, maximum))
-
-
-class SoundMenu(QMenu):
-    """Głośność i filtry odsłuchu; ``changed`` - wybór do zapamiętania."""
-
-    changed = Signal()
-
-    def __init__(self, player: AudioPlayer, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._player = player
-        self.setObjectName("sound_menu")
-        row = QWidget()
-        row_layout = QHBoxLayout(row)
-        row_layout.setContentsMargins(12, 6, 12, 6)
-        caption = QLabel(tr("player.sound.volume"))
-        self.volume_slider = QSlider(Qt.Orientation.Horizontal)
-        self.volume_slider.setRange(0, 100)
-        self.volume_slider.setValue(100)
-        self.volume_slider.setMinimumWidth(140)
-        self.volume_slider.setToolTip(tr("player.sound.volume.tooltip"))
-        self.volume_label = QLabel("100%")
-        self.volume_label.setMinimumWidth(36)
-        row_layout.addWidget(caption)
-        row_layout.addWidget(self.volume_slider, stretch=1)
-        row_layout.addWidget(self.volume_label)
-        volume_action = QWidgetAction(self)
-        volume_action.setDefaultWidget(row)
-        self.addAction(volume_action)
-        self.addSeparator()
-        self.normalize_action = self._check(
-            "player.sound.normalize", "player.sound.normalize.tooltip"
-        )
-        self.highpass_action = self._check(
-            "player.sound.highpass", "player.sound.highpass.tooltip"
-        )
-        self.addSeparator()
-        self.channel_group = QActionGroup(self)
-        self.channel_group.setExclusive(True)
-        self.channel_actions: dict[str, QAction] = {}
-        for channel in CHANNELS:
-            action = self.addAction(tr(f"player.sound.channel.{channel}"))
-            action.setCheckable(True)
-            action.setData(channel)
-            self.channel_group.addAction(action)
-            self.channel_actions[channel] = action
-        self.channel_actions[CHANNELS[0]].setChecked(True)
-        self.setToolTipsVisible(True)
-        self.volume_slider.valueChanged.connect(self._on_volume)
-        self.volume_slider.sliderReleased.connect(self.changed)
-        self.channel_group.triggered.connect(lambda _action: self.changed.emit())
-
-    def _check(self, text_key: str, tooltip_key: str) -> QAction:
-        action = self.addAction(tr(text_key))
-        action.setCheckable(True)
-        action.setToolTip(tr(tooltip_key))
-        action.triggered.connect(lambda _checked=False: self.changed.emit())
-        return action
-
-    @property
-    def channel(self) -> str:
-        checked = self.channel_group.checkedAction()
-        return str(checked.data()) if checked is not None else CHANNELS[0]
-
-    def set_values(self, settings: PlayerSettings) -> None:
-        """Pokazuje ustawienia bez emitowania ``changed``."""
-        self.blockSignals(True)
-        self.volume_slider.blockSignals(True)
-        self.volume_slider.setValue(settings.volume_pct)
-        self.volume_slider.blockSignals(False)
-        self.normalize_action.setChecked(settings.normalize_audio)
-        self.highpass_action.setChecked(settings.highpass_filter)
-        action = self.channel_actions.get(settings.audio_channel)
-        if action is not None:
-            action.setChecked(True)
-        self.blockSignals(False)
-        self._show_volume(settings.volume_pct)
-
-    def values(self, base: PlayerSettings) -> PlayerSettings:
-        return replace(
-            base,
-            volume_pct=self.volume_slider.value(),
-            normalize_audio=self.normalize_action.isChecked(),
-            highpass_filter=self.highpass_action.isChecked(),
-            audio_channel=self.channel,
-        )
-
-    def _on_volume(self, value: int) -> None:
-        self._show_volume(value)
-        # Przeciąganie zmienia głośność od razu, a zapis - po puszczeniu.
-        if not self.volume_slider.isSliderDown():
-            self.changed.emit()
-
-    def _show_volume(self, value: int) -> None:
-        self._player.set_volume(value / 100)
-        self.volume_label.setText(f"{value}%")
 
 
 class PlayerBar(QFrame):
@@ -246,32 +145,11 @@ class PlayerBar(QFrame):
     def _build_sound_and_verification(self) -> None:
         """Menu „Dźwięk”, stan filtrów i menu postępu weryfikacji nagrania."""
         self.sound_menu = SoundMenu(self._player, self)
-        self.sound_button = QToolButton()
-        self.sound_button.setObjectName("sound_button")
+        self.sound_button = menu_button("sound_button", self.sound_menu, "volume")
         self.sound_button.setText(tr("player.sound"))
         self.sound_button.setToolTip(tr("player.sound.tooltip"))
-        self.sound_button.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon
-        )
-        self.sound_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.sound_button.setMenu(self.sound_menu)
-        icons.set_icon(self.sound_button, "volume", "text", "text_muted")
-        self.sound_button.setIconSize(icons.ICON_SIZE)
-        # Postęp weryfikacji nagrania (``ui/verification.py``): procent
-        # i menu akcji; widoczny tylko z nagraniem.
-        self.verification_menu = QMenu(self)
-        self.verification_button = QToolButton()
-        self.verification_button.setObjectName("verification_button")
-        self.verification_button.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon
-        )
-        self.verification_button.setPopupMode(
-            QToolButton.ToolButtonPopupMode.InstantPopup
-        )
-        self.verification_button.setMenu(self.verification_menu)
-        icons.set_icon(self.verification_button, "flag", "text", "text_muted")
-        self.verification_button.setIconSize(icons.ICON_SIZE)
-        self.verification_button.setVisible(False)
+        # Postęp weryfikacji nagrania (``ui/verification.py``).
+        self.verification_button = VerificationButton()
         self.sound_status_label = QLabel()
         set_props(self.sound_status_label, role="muted")
         shrinkable(self.sound_status_label)
@@ -427,21 +305,6 @@ class PlayerBar(QFrame):
     def sound_settings(self, base: PlayerSettings) -> PlayerSettings:
         """``base`` z głośnością i filtrami wybranymi w menu „Dźwięk”."""
         return self.sound_menu.values(base)
-
-    def set_verification_actions(self, actions: list[QAction | None]) -> None:
-        """Pozycje menu postępu weryfikacji (None - separator)."""
-        self.verification_menu.clear()
-        for action in actions:
-            if action is None:
-                self.verification_menu.addSeparator()
-            else:
-                self.verification_menu.addAction(action)
-
-    def set_verification_progress(self, text: str | None, tooltip: str) -> None:
-        """Procent sprawdzonego nagrania (None - przycisk schowany)."""
-        self.verification_button.setVisible(text is not None)
-        self.verification_button.setText(text or "")
-        self.verification_button.setToolTip(tooltip)
 
     def set_sound_status(self, text: str) -> None:
         """Stan przygotowania filtrów odsłuchu (pusty - brak komunikatu)."""

@@ -10,13 +10,11 @@ from transkryptor.settings import (
     EditorSettings,
     Settings,
     ShortcutSettings,
-    Snippet,
     SnippetSettings,
-    encode_shortcut_map,
-    encode_snippets,
     from_mapping,
     to_mapping,
 )
+from transkryptor.settings_values import Snippet, encode_shortcut_map, encode_snippets
 from transkryptor.ui.main_window import MainWindow
 from transkryptor.ui.settings_dialog import SettingsDialog
 from transkryptor.ui.shortcuts import (
@@ -108,7 +106,7 @@ class TestShortcutsInSettings:
             QMessageBox, "warning", lambda _p, _t, text, *a, **k: warnings.append(text)
         )
         window = add_window(MainWindow())
-        dialog = window.create_settings_dialog()
+        dialog = window.preferences.create_dialog()
         qtbot.addWidget(dialog)
         primary, _alt = dialog.shortcuts_editor.edits[marker_id("doubt")]
         primary.setKeySequence(QKeySequence("Ctrl+1"))  # zajęty przez „(!)”
@@ -122,7 +120,7 @@ class TestShortcutsInSettings:
         assert dialog.shortcuts_editor.conflicts_label.text() == ""
         dialog.accept()
         assert dialog.result() == SettingsDialog.DialogCode.Accepted
-        window.accept_settings_dialog(dialog)
+        window.preferences.accept_dialog(dialog)
 
         action = window.marker_actions["doubt"]
         assert [s.toString() for s in action.shortcuts()] == ["Ctrl+7"]
@@ -169,13 +167,13 @@ class TestSnippets:
         self, qtbot, add_window
     ) -> None:
         window = add_window(MainWindow())
-        dialog = window.create_settings_dialog()
+        dialog = window.preferences.create_dialog()
         qtbot.addWidget(dialog)
         row = dialog.snippets_editor.add_snippet()
         dialog.snippets_editor.set_text(row, "so^m")
         assert dialog.snippets_editor.snippets() == (Snippet("so^m", "Alt+1"),)
         dialog.accept()
-        window.accept_settings_dialog(dialog)
+        window.preferences.accept_dialog(dialog)
 
         window.editor.setPlainText("to ")
         cursor = window.editor.textCursor()
@@ -214,7 +212,7 @@ class TestSnippets:
         )
         texts = [a.text() for a in window.main_toolbar.snippets_menu.actions()]
         assert "soᵐ" in texts
-        dialog = window.create_settings_dialog()
+        dialog = window.preferences.create_dialog()
         qtbot.addWidget(dialog)
         row = dialog.snippets_editor.add_snippet("uo^n", "Ctrl+1")
         assert row == 1

@@ -24,6 +24,7 @@ from transkryptor.packaging.metadata import (
     PUBLISHER,
     REALTIME_FACTOR,
     VERSION,
+    Target,
     targets,
 )
 
@@ -99,12 +100,24 @@ def render_release_notes(
     ``whats_new`` to sekcja wersji z ``CHANGELOG.md`` (Markdown przenoszony
     bez zmian); bez niej noty nie mają sekcji „Nowości w tej wersji”.
     """
-    model = DEFAULT_MODEL
-    when = release_date or date_type.today()
     entries = tuple(checksums)
     available = targets(version)
-
     lines = [
+        *_header(version, release_date or date_type.today(), whats_new),
+        *_artifact_table(entries, version),
+        *_checksum_check(available, {entry.name for entry in entries}),
+        *_installation(available),
+        *_privacy(),
+        *_model_download(),
+        *_hardware(),
+        *_limitations(),
+        *_licenses(source_url),
+    ]
+    return "\n".join(lines)
+
+
+def _header(version: str, when: date_type, whats_new: str) -> list[str]:
+    return [
         f"# {APP_NAME} {version}",
         "",
         f"Data wydania: {when.isoformat()}  ",
@@ -118,9 +131,11 @@ def render_release_notes(
         "## Artefakty",
         "",
     ]
-    lines += _artifact_table(entries, version)
-    names = {entry.name for entry in entries}
-    lines += [
+
+
+def _checksum_check(available: dict[str, Target], names: set[str]) -> list[str]:
+    windows = available["windows"].artifact_name
+    return [
         "",
         "Sumy kontrolne wszystkich plików są też w `" + CHECKSUM_FILE + "`.",
         "Sprawdzenie po pobraniu:",
@@ -134,31 +149,41 @@ def render_release_notes(
                 "W PowerShell:",
                 "",
                 "```powershell",
-                f"Get-FileHash .\\{available['windows'].artifact_name} "
-                "-Algorithm SHA256",
+                f"Get-FileHash .\\{windows} -Algorithm SHA256",
                 "```",
                 "",
             ]
-            if available["windows"].artifact_name in names
+            if windows in names
             else []
         ),
+    ]
+
+
+def _installation(available: dict[str, Target]) -> list[str]:
+    windows, linux = available["windows"], available["linux"]
+    return [
         "## Instalacja",
         "",
-        f"- **Windows** - uruchom `{available['windows'].artifact_name}`.",
-        f"  Wymagany {available['windows'].baseline}. Instalator zawiera komplet",
+        f"- **Windows** - uruchom `{windows.artifact_name}`.",
+        f"  Wymagany {windows.baseline}. Instalator zawiera komplet",
         "  środowiska uruchomieniowego: **Python nie musi być zainstalowany**.",
         "- **Linux** - nadaj prawo wykonywania plikowi",
-        f"  `{available['linux'].artifact_name}` (`chmod +x`) i uruchom go.",
-        f"  Zbudowano na: {available['linux'].baseline}.",
+        f"  `{linux.artifact_name}` (`chmod +x`) i uruchom go.",
+        f"  Zbudowano na: {linux.baseline}.",
         "",
         "Po pierwszym uruchomieniu aplikacja jest w pełni sprawna do pracy",
         "ręcznej - model ASR nie jest do tego potrzebny.",
         "",
-        "## Prywatność",
-        "",
     ]
-    lines += [f"- {point}" for point in PRIVACY_POINTS]
-    lines += [
+
+
+def _privacy() -> list[str]:
+    return ["## Prywatność", "", *(f"- {point}" for point in PRIVACY_POINTS)]
+
+
+def _model_download() -> list[str]:
+    model = DEFAULT_MODEL
+    return [
         "",
         "## Model ASR: pobranie i praca offline",
         "",
@@ -183,28 +208,45 @@ def render_release_notes(
         "",
         "Model można usunąć w dowolnej chwili - aplikacja wróci do pracy ręcznej.",
         "",
+    ]
+
+
+def _hardware() -> list[str]:
+    return [
         "## Wymagania sprzętowe",
         "",
         "| Zasób | Minimum | Zalecane | Podstawa |",
         "| --- | --- | --- | --- |",
-    ]
-    for requirement in HARDWARE_REQUIREMENTS:
-        lines.append(
+        *(
             f"| {requirement.resource} | {requirement.minimum} | "
             f"{requirement.recommended} | {requirement.basis} |"
-        )
-    lines += [
+            for requirement in HARDWARE_REQUIREMENTS
+        ),
         "",
         "Zmierzony stosunek czasu transkrypcji do długości nagrania:",
         f"**{REALTIME_FACTOR}** na maszynie referencyjnej ({BENCHMARK_MACHINE})",
         "- godzinne nagranie to około pół godziny pracy procesora. Pełny raport",
         "pomiarów i opis maszyny: `docs/benchmarks-asr.md` w repozytorium projektu.",
         "",
+    ]
+
+
+def _limitations() -> list[str]:
+    return [
         "## Znane ograniczenia",
         "",
+        *(f"- {limitation}" for limitation in KNOWN_LIMITATIONS),
     ]
-    lines += [f"- {limitation}" for limitation in KNOWN_LIMITATIONS]
-    lines += [
+
+
+def _licenses(source_url: str | None) -> list[str]:
+    source = (
+        f"Kod źródłowy tego wydania: <{source_url}>"
+        if source_url
+        else f"Kod źródłowy tego wydania udostępnia {PUBLISHER} na warunkach "
+        f"`{LICENSE_ID}`."
+    )
+    return [
         "",
         "## Licencje",
         "",
@@ -219,21 +261,12 @@ def render_release_notes(
         "",
         "### Kod źródłowy",
         "",
-    ]
-    if source_url:
-        lines.append(f"Kod źródłowy tego wydania: <{source_url}>")
-    else:
-        lines.append(
-            f"Kod źródłowy tego wydania udostępnia {PUBLISHER} na warunkach "
-            f"`{LICENSE_ID}`."
-        )
-    lines += [
+        source,
         "",
         "Źródła bibliotek natywnych na licencjach GPL i LGPL wskazuje tabela",
         "w `licenses/THIRD-PARTY-NOTICES.md`.",
         "",
     ]
-    return "\n".join(lines)
 
 
 def write_release_notes(

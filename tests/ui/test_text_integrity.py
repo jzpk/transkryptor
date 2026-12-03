@@ -78,7 +78,7 @@ def test_superscript_toggle_syncs_once(qtbot, window) -> None:
     window.document.mark_saved()
     revision = window.document.revision
     window.editor.setTextCursor(window.editor.track_range(1, 2))
-    window._on_superscript()
+    window.editor.toggle_superscript()
     assert window.document.superscript_ranges == [(1, 2)]
     assert window.document.revision == revision + 1
 

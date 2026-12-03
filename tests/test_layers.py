@@ -30,6 +30,7 @@ QT_FREE = (
     "paths.py",
     "profiles.py",
     "settings.py",
+    "settings_values.py",
 )
 
 # Jedyne moduły spoza ``ui``, które mogą importować interfejs.

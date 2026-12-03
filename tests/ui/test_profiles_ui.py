@@ -187,7 +187,7 @@ class TestProjectProfile:
 
 class TestProfilesPage:
     def dialog(self, window) -> SettingsDialog:
-        return window.create_settings_dialog()
+        return window.preferences.create_dialog()
 
     def test_tab_lists_profiles_and_marks_current(self, window) -> None:
         dialog = self.dialog(window)
@@ -271,7 +271,7 @@ class TestProfilesPage:
         dialog.profiles_page.load(window.settings_store.current)
         dialog.notation_page.autocomplete_check.setChecked(True)
         dialog.profiles_page.select("Gwara")
-        window.accept_settings_dialog(dialog)
+        window.preferences.accept_dialog(dialog)
         assert window.profiles.active == "Gwara"
         assert window.settings_store.current.notation.ellipsis_style == "ascii"
         # Zmiana z innej zakładki trafiła do poprzedniego profilu.

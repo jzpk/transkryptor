@@ -217,10 +217,10 @@ class AsrPanel(QWidget):
 
     def asr_context(self) -> tuple[str, tuple[str, ...]]:
         """Kontekst nagrania i słownik projektu (do zapisu w projekcie)."""
-        return self.transcription.asr_context()
+        return self.transcription.context.values()
 
     def set_asr_context(self, prompt: str, vocabulary: tuple[str, ...]) -> None:
-        self.transcription.set_asr_context(prompt, vocabulary)
+        self.transcription.context.set_values(prompt, vocabulary)
 
     def questionnaire(self) -> tuple[str, ...]:
         """Pytania kwestionariusza wywiadu (zapisywane w projekcie)."""
@@ -249,7 +249,7 @@ class AsrPanel(QWidget):
         self.recording.set_values(values)
 
     def set_context_default(self, text: str) -> None:
-        self.transcription.set_context_default(text)
+        self.transcription.context.set_default(text)
 
     def decoding_options(self) -> DecodingOptions:
         return self.transcription.decoding_options()

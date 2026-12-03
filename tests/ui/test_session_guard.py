@@ -97,7 +97,7 @@ class TestNewDocumentGuard:
     ) -> None:
         make_dirty(window)
         answer_dialog(monkeypatch, QMessageBox.StandardButton.Cancel)
-        window._on_new_document()
+        window.new_document()
         assert window.editor.toPlainText() == "niewyeksportowana praca"
 
     def test_new_document_confirmed_clears_state(
@@ -105,7 +105,7 @@ class TestNewDocumentGuard:
     ) -> None:
         make_dirty(window)
         answer_dialog(monkeypatch, QMessageBox.StandardButton.Discard)
-        window._on_new_document()
+        window.new_document()
         assert window.editor.toPlainText() == ""
         assert window.author_edit.text() == ""
         assert not window.document.is_dirty

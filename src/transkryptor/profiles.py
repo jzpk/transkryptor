@@ -30,9 +30,8 @@ from transkryptor.fileio import write_atomic
 from transkryptor.i18n import all_translations, tr
 from transkryptor.notation.ellipsis import DEFAULT_ELLIPSIS_STYLE, EllipsisStyle
 from transkryptor.notation.regions import region_keys
-from transkryptor.settings import (
-    AsrSettings,
-    Settings,
+from transkryptor.settings import AsrSettings, Settings
+from transkryptor.settings_values import (
     decode_bool_map,
     decode_snippets,
     encode_bool_map,

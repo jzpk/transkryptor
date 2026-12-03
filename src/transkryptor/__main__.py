@@ -314,7 +314,7 @@ def open_main_window(app, paths: Sequence[Path] = ()):
     # najpierw odzyskanie pracy po awarii (ACC-30) i błędne reguły, potem
     # ostrzeżenie o luce z wyniku sprawdzenia, na końcu samouczek.
     window.notices.post(window.session.offer_recovery)
-    window.notices.post(window.report_rule_errors)
+    window.notices.post(window.preferences.report_rule_errors)
     if paths:
         # Jeden plik naraz - okno ma jedną transkrypcję (pozostałe pomija).
         window.notices.post(lambda: open_launch_file(window, paths[0]))

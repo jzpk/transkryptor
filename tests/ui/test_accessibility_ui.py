@@ -91,7 +91,7 @@ class TestEditorZoom:
 
 class TestAppearance:
     def test_page_saves_scale_motion_and_theme(self, window) -> None:
-        dialog = window.create_settings_dialog()
+        dialog = window.preferences.create_dialog()
         page = dialog.appearance_page
         assert page.ui_scale_hint.isHidden()
         page.ui_scale_spin.setValue(150)

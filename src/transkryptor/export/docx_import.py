@@ -34,6 +34,7 @@ from transkryptor.document.metadata import (
     label_variants,
 )
 from transkryptor.document.model import normalize_ranges
+from transkryptor.document.project import ProjectState
 from transkryptor.document.speakers import (
     DEFAULT_SPEAKERS,
     Speaker,
@@ -106,6 +107,18 @@ class ImportedDocument:
     report: ImportReport
     speakers: tuple[Speaker, ...] = DEFAULT_SPEAKERS
     paragraph_speakers: dict[int, str] = field(default_factory=dict)
+
+    def project_state(self) -> ProjectState:
+        """Nowy projekt bez nagrania z treścią dokumentu (ACC-33)."""
+        return ProjectState(
+            text=self.text,
+            superscript_ranges=tuple(self.superscript_ranges),
+            author=self.author,
+            date=self.date,
+            metadata=self.metadata,
+            speakers=self.speakers,
+            paragraph_speakers=self.paragraph_speakers,
+        )
 
 
 def import_docx(

@@ -16,27 +16,13 @@ MODULE_LIMIT = 500
 FUNCTION_LIMIT = 100
 
 # Moduł → największa dozwolona liczba linii (do stopniowego skracania).
-MODULE_EXCEPTIONS = {
-    "settings.py": 608,
-    "ui/asr_transcription_section.py": 657,
-    "ui/corpus_dialog.py": 861,
-    "ui/editor.py": 678,
-    "ui/main_window.py": 1068,
-    "ui/player_bar.py": 611,
-    "ui/session.py": 528,
-    "ui/settings_pages.py": 518,
-    "ui/sync_controller.py": 506,
-    "ui/theme.py": 698,
-}
+# Pusta: wszystkie moduły mieszczą się w limicie - nowych wpisów nie dodawaj,
+# podziel moduł.
+MODULE_EXCEPTIONS: dict[str, int] = {}
 
 # Funkcja (moduł::nazwa) → największa dozwolona liczba linii.
-FUNCTION_EXCEPTIONS = {
-    "document/project/codec.py::_parse": 170,
-    "packaging/release_notes.py::render_release_notes": 148,
-    "ui/rules_editor.py::__init__": 128,
-    "ui/search_bar.py::__init__": 110,
-    "ui/theme.py::stylesheet": 440,
-}
+# Pusta: wszystkie funkcje mieszczą się w limicie - podziel funkcję na etapy.
+FUNCTION_EXCEPTIONS: dict[str, int] = {}
 
 
 def _modules() -> list[tuple[str, str]]:

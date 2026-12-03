@@ -7,7 +7,8 @@ from PySide6.QtGui import QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QFileDialog, QMenu
 
 from transkryptor.export.docx_export import export_docx
-from transkryptor.settings import ValidatorSettings, encode_bool_map
+from transkryptor.settings import ValidatorSettings
+from transkryptor.settings_values import encode_bool_map
 from transkryptor.ui.highlights import WARNINGS_LAYER
 from transkryptor.ui.main_window import MainWindow
 from transkryptor.ui.settings_dialog import SettingsDialog
