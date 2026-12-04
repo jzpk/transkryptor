@@ -57,8 +57,7 @@ from transkryptor.ui.session_prompts import (
     Discard,
     ask_discard,
     confirm_audio_change,
-    confirm_stop_download,
-    tell_download_busy,
+    stop_download,
     tell_import_summary,
     tell_transcribing,
 )
@@ -123,6 +122,10 @@ class SessionController(QObject):
         # Wołane przed zastąpieniem treści edytora (nowy dokument, projekt,
         # import DOCX, odzyskanie) - np. koniec porównania wersji.
         self.before_replace: Callable[[], None] = lambda: None
+        # Pytania przed otwarciem i zapisem pliku projektu (wspólny folder,
+        # #126): ``before_write`` zwraca plik docelowy albo None - anuluj.
+        self.before_open: Callable[[Path], bool] = lambda _path: True
+        self.before_write: Callable[[Path], Path | None] = lambda path: path
         self.autosave = AutosaveController(
             self.capture_state, lambda: self.document, self
         )
@@ -291,25 +294,13 @@ class SessionController(QObject):
             return False
         if not self.maybe_discard_changes():
             return False
-        if not self._stop_download():
+        if not stop_download(self._parent, self._asr_panel, DOWNLOAD_SHUTDOWN_WAIT_MS):
             return False
         self._player.stop_and_unload()
         self.autosave.shutdown()
         self.hashing.stop()
         self._asr_panel.shutdown()
         return True
-
-    def _stop_download(self) -> bool:
-        """BUG-01: pobieranie modelu przerwane za zgodą, zanim okno zniknie."""
-        if not self._asr_panel.is_downloading():
-            return True
-        if not confirm_stop_download(self._parent):
-            return False
-        if self._asr_panel.cancel_download_and_wait(DOWNLOAD_SHUTDOWN_WAIT_MS):
-            return True
-        # Działający QThread nie może zostać zniszczony razem z oknem.
-        tell_download_busy(self._parent)
-        return False
 
     # --- suma nagrania ---------------------------------------------------------
 
@@ -348,7 +339,10 @@ class SessionController(QObject):
             return source.with_suffix(PROJECT_SUFFIX).name
         return f"{tr('session.default_project_name')}{PROJECT_SUFFIX}"
 
-    def write_project(self, path: Path) -> bool:
+    def write_project(self, requested: Path) -> bool:
+        path = self.before_write(requested)
+        if path is None:
+            return False
         self.wait_for_audio_hash()
         state = self.capture_state()
         logger.info("Saving project: %d characters of text", len(state.text))
@@ -394,6 +388,8 @@ class SessionController(QObject):
         if confirm and not self.maybe_discard_changes():
             return False
         project_path = Path(path)
+        if not self.before_open(project_path):
+            return False
         logger.info("Opening project: %s", diagnostics.file_summary(project_path))
         try:
             state = load_project(project_path)

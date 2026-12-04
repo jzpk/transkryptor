@@ -193,7 +193,8 @@ class SnippetSettings:
 
 @dataclass(frozen=True)
 class ProjectSettings:
-    """Autozapis bieżącej pracy (sekundy), dzienny cel pracy i folder zapisu.
+    """Autozapis bieżącej pracy (sekundy), dzienny cel pracy, folder zapisu
+    i blokada projektu na wspólnym folderze (``lock_files``).
 
     ``save_dir`` - folder zapisu wybrany przez użytkownika, nadrzędny wobec
     folderu projektu; pusty = ``Dokumenty/Transkryptor`` (``ui.save_location``).
@@ -205,6 +206,8 @@ class ProjectSettings:
     # Dzienny cel: minuty nagrania przetranskrybowane w ciągu dnia (0 - bez celu).
     daily_goal_min: int = 0
     save_dir: str = ""
+    # Plik blokady obok otwartego projektu (wspólny folder, #126).
+    lock_files: bool = True
 
 
 @dataclass(frozen=True)
@@ -401,6 +404,7 @@ _FIELDS: tuple[SettingField, ...] = (
         "project", "daily_goal_min", int, *DAILY_GOAL_RANGE_MIN, allow_zero=True
     ),
     SettingField("project", "save_dir", str),
+    SettingField("project", "lock_files", bool),
     SettingField(
         "metadata",
         "fields_spec",

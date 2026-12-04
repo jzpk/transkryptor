@@ -24,13 +24,16 @@ from transkryptor.ui.settings_pages import FormPage
 
 
 class ProjectPage(FormPage):
-    """Autozapis projektu, dzienny cel pracy i folder zapisu plików."""
+    """Autozapis projektu, dzienny cel pracy, folder zapisu plików i blokada."""
 
     def __init__(self) -> None:
         super().__init__()
         self._build_save_dir()
         self._build_autosave()
         self._build_daily_goal()
+        self.lock_files_check = QCheckBox(tr("settings.lock_files"))
+        self.lock_files_check.setToolTip(tr("settings.lock_files.tooltip"))
+        self.form.addRow(self.lock_files_check)
 
     def _build_save_dir(self) -> None:
         """Folder zapisu: puste pole - folder domyślny w Dokumentach."""
@@ -73,6 +76,7 @@ class ProjectPage(FormPage):
         self.autosave_spin.setValue(settings.project.autosave_interval_s)
         self.autosave_spin.setEnabled(settings.project.autosave_enabled)
         self.daily_goal_spin.setValue(settings.project.daily_goal_min)
+        self.lock_files_check.setChecked(settings.project.lock_files)
 
     def apply(self, settings: Settings) -> Settings:
         return replace(
@@ -83,6 +87,7 @@ class ProjectPage(FormPage):
                 autosave_interval_s=self.autosave_spin.value(),
                 daily_goal_min=self.daily_goal_spin.value(),
                 save_dir=self.save_dir_edit.text().strip(),
+                lock_files=self.lock_files_check.isChecked(),
             ),
         )
 

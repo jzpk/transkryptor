@@ -45,7 +45,9 @@ from transkryptor.ui.metadata_form import MetadataForm, MetadataWidgets
 from transkryptor.ui.notice_queue import NoticeQueue
 from transkryptor.ui.player_bar import PlayerBar
 from transkryptor.ui.profile_controller import ProfileController
+from transkryptor.ui.project_lock_controller import ProjectLockController
 from transkryptor.ui.project_state import ProjectAnnotations
+from transkryptor.ui.read_only_banner import connect_read_only
 from transkryptor.ui.review import ask_draft_placement, draft_placement_box
 from transkryptor.ui.rules_store import RulesStore
 from transkryptor.ui.search_bar import SearchBar
@@ -94,6 +96,7 @@ class MainWindow(QMainWindow):
         self._build_session()
         self._build_document_controllers()
         self._build_window()
+        self.read_only_banner = connect_read_only(self)
         self._connect_signals()
         self._apply_settings(settings_store.current)
         self.speakers.refresh()
@@ -179,6 +182,12 @@ class MainWindow(QMainWindow):
         self.session.events.reset.connect(self._on_session_reset)
         self.session.events.profile_requested.connect(self.profiles.use_project_profile)
         self.session.events.state_changed.connect(self._on_session_state_changed)
+        self.project_lock = ProjectLockController(
+            self,
+            lambda: self.settings_store.current.project.lock_files,
+            lambda path: self.compare.compare_with(path),
+        )
+        self.project_lock.bind(self.session)
 
     def _build_document_controllers(self) -> None:
         """Eksport, porównanie, korpus, wyszukiwanie, mówcy i notacja."""
@@ -438,6 +447,7 @@ class MainWindow(QMainWindow):
             self.audio_filters.shutdown()
             self.corpus.shutdown()
             self.series.shutdown()
+            self.project_lock.release()
             event.accept()
         else:
             event.ignore()

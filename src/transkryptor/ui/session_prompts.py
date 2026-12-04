@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import Protocol
 
 from PySide6.QtWidgets import QMessageBox, QWidget
 
@@ -120,6 +121,27 @@ def tell_download_busy(parent: QWidget) -> None:
     QMessageBox.information(
         parent, tr("session.downloading.title"), tr("session.downloading.busy")
     )
+
+
+class Downloads(Protocol):
+    """Pobieranie modelu ASR (``AsrPanel``)."""
+
+    def is_downloading(self) -> bool: ...
+
+    def cancel_download_and_wait(self, timeout_ms: int) -> bool: ...
+
+
+def stop_download(parent: QWidget, downloads: Downloads, wait_ms: int) -> bool:
+    """BUG-01: pobieranie modelu przerwane za zgodą, zanim okno zniknie."""
+    if not downloads.is_downloading():
+        return True
+    if not confirm_stop_download(parent):
+        return False
+    if downloads.cancel_download_and_wait(wait_ms):
+        return True
+    # Działający QThread nie może zostać zniszczony razem z oknem.
+    tell_download_busy(parent)
+    return False
 
 
 def import_summary(name: str, skipped: list[str]) -> str:

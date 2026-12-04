@@ -197,6 +197,8 @@ class WindowStatus:
     def show_dirty_state(self, unsaved: bool, dirty: bool) -> None:
         """Gwiazdka w tytule i stan eksportu w pasku stanu."""
         marker = "*" if unsaved else ""
+        if self._window.project_lock.read_only:
+            marker += " " + tr("project_lock.read_only.title_marker")
         name = self._window.session.project_name
         self._window.setWindowTitle(
             f"{WINDOW_TITLE} - {name}{marker}" if name else f"{WINDOW_TITLE}{marker}"

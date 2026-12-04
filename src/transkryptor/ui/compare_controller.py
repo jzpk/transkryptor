@@ -149,6 +149,9 @@ class CompareController(QObject):
         self._parent = dialog_parent
         self.items: list[CompareItem] = []
         self._other: ProjectState | None = None
+        # Edytor zostaje tylko do odczytu po porównaniu (projekt otwarty
+        # tylko do odczytu, #126).
+        self.keep_read_only: Callable[[], bool] = lambda: False
         self.stack = QUndoStack(self)
         self.undo_action = self._stack_action(
             self.stack.createUndoAction(self, tr("compare.undo")), UNDO_SHORTCUT
@@ -261,7 +264,7 @@ class CompareController(QObject):
         self.editor.set_highlight_layer(COMPARE_LAYER, [])
         self.view.set_highlight_layer(COMPARE_LAYER, [])
         self.view.clear()
-        self.editor.setReadOnly(False)
+        self.editor.setReadOnly(self.keep_read_only())
         self.panel.set_items([])
         self._show_column(None)
 

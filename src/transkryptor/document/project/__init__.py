@@ -23,7 +23,8 @@ który podnosi starsze schematy do bieżącego.
 Moduły pakietu: ``model`` (dataclassy stanu), ``codec`` (zapis do JSON),
 ``decode`` (odczyt z walidacją pól), ``migrations`` (schematy), ``paths``
 (odwołanie do nagrania) i ``storage`` (zapis i odczyt pliku). Pakiet re-eksportuje ich publiczne
-nazwy.
+nazwy. ``sharing`` (blokada projektu i kopie konfliktowe na wspólnym
+folderze, #126) importuje się bezpośrednio.
 """
 
 from transkryptor.document.project.codec import dumps, from_dict, loads, to_dict
