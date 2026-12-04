@@ -3,9 +3,13 @@
 Pola trafiają do Whispera razem ze słownikiem globalnym z ustawień
 (``TranscriptionSection.decoding_options``) i zapisują się w projekcie.
 Kontekst może podpowiadać metryczka - wpis użytkownika ma pierwszeństwo.
+Pod słownikiem projektu jest lista automatyczna (``AutoVocabularyBox``,
+#122): dopełnia słowniki ręczne do limitu znaków, które mają pierwszeństwo.
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import (
@@ -17,9 +21,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from transkryptor.asr.engine import PROMPT_MAX_CHARS
+from transkryptor.asr.engine import PROMPT_MAX_CHARS, build_hotwords, hotword_list
 from transkryptor.i18n import tr
-from transkryptor.settings import split_vocabulary
+from transkryptor.settings import AsrSettings, split_vocabulary
+from transkryptor.ui.asr_auto_vocabulary import AutoVocabularyBox
 from transkryptor.ui.theme import set_props
 
 
@@ -29,12 +34,19 @@ class ContextBox(QObject):
     # Zmiana wpisana przez użytkownika albo podpowiedź z metryczki.
     changed = Signal()
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        questionnaire: Callable[[], tuple[str, ...]],
+        parent: QObject | None = None,
+    ) -> None:
         super().__init__(parent)
         self.global_vocabulary: tuple[str, ...] = ()
         self._default = ""
         self._updating = False
         self._build_widgets()
+        self.auto = AutoVocabularyBox(questionnaire, self._fitting, self)
+        self.auto.add_requested.connect(self._add_word)
+        self.auto.changed.connect(self.changed)
         self.context_edit.textChanged.connect(self._on_edited)
         self.vocabulary_edit.textChanged.connect(self._on_edited)
         self._update_counter()
@@ -66,6 +78,7 @@ class ContextBox(QObject):
             self.context_edit,
             QLabel(tr("asr.vocabulary")),
             self.vocabulary_edit,
+            self.auto.label,
             self.vocabulary_hint,
         ]
 
@@ -75,6 +88,28 @@ class ContextBox(QObject):
             self.context_edit.text().strip(),
             split_vocabulary(self.vocabulary_edit.toPlainText()),
         )
+
+    def hotwords(self) -> str | None:
+        """Słownik dla Whispera: globalny, projektu, potem lista automatyczna."""
+        return build_hotwords(
+            self.global_vocabulary, self.values()[1], self.auto.words()
+        )
+
+    def _fitting(self, auto: tuple[str, ...]) -> tuple[str, ...]:
+        """Hasła listy automatycznej, które zmieszczą się po słownikach ręcznych."""
+        manual = (*self.global_vocabulary, *self.values()[1])
+        taken = {word.casefold() for word in hotword_list(manual, auto)}
+        own = {" ".join(word.split()).casefold() for word in manual}
+        return tuple(
+            word
+            for word in auto
+            if word.casefold() in taken and word.casefold() not in own
+        )
+
+    def _add_word(self, word: str) -> None:
+        """Hasło listy automatycznej przeniesione do słownika projektu."""
+        words = (*self.values()[1], word)
+        self.vocabulary_edit.setPlainText("\n".join(words))
 
     def set_values(self, prompt: str, vocabulary: tuple[str, ...]) -> None:
         """Odtwarza kontekst i słownik projektu bez emitowania zmian."""
@@ -107,13 +142,16 @@ class ContextBox(QObject):
             self._update_counter()
             self.changed.emit()
 
-    def set_global_vocabulary(self, words: tuple[str, ...]) -> None:
-        """Słownik globalny z ustawień (liczba haseł w podpowiedzi)."""
-        self.global_vocabulary = words
+    def apply_settings(self, settings: AsrSettings) -> None:
+        """Słownik globalny (liczba haseł w podpowiedzi) i lista automatyczna."""
+        self.global_vocabulary = settings.vocabulary_words
         self._update_vocabulary_hint()
+        self.auto.set_enabled(settings.auto_vocabulary)
+        self.auto.refresh()
 
     def _on_edited(self) -> None:
         self._update_counter()
+        self.auto.refresh()
         if not self._updating:
             self.changed.emit()
 

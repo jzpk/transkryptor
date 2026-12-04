@@ -203,6 +203,7 @@ def transcribe(
         device=device,
         device_note=device_note,
         diarization_note=diarization_note,
+        hotwords=decoding.hotwords or None,
     )
 
 
@@ -436,11 +437,12 @@ def compose_prompt(context: str, *, verbatim: bool) -> str | None:
     return " ".join(parts) or None
 
 
-def build_hotwords(*vocabularies: Iterable[str]) -> str | None:
-    """Słownik dla Whispera: suma list bez powtórzeń, w kolejności podania.
+def hotword_list(*vocabularies: Iterable[str]) -> tuple[str, ...]:
+    """Hasła dla Whispera: suma list bez powtórzeń, w kolejności podania.
 
-    Hasła są przycinane z białych znaków, a całość ograniczona do
-    ``PROMPT_MAX_CHARS`` - hasła, które się nie mieszczą, są pomijane.
+    Hasła są przycinane z białych znaków, a całość (hasła rozdzielone
+    spacją) ograniczona do ``PROMPT_MAX_CHARS`` - hasła, które się nie
+    mieszczą, są pomijane. Wcześniejsze listy mają więc pierwszeństwo.
     """
     seen: set[str] = set()
     words: list[str] = []
@@ -457,7 +459,12 @@ def build_hotwords(*vocabularies: Iterable[str]) -> str | None:
             seen.add(key)
             words.append(word)
             length += added
-    return " ".join(words) or None
+    return tuple(words)
+
+
+def build_hotwords(*vocabularies: Iterable[str]) -> str | None:
+    """Słownik dla Whispera z :func:`hotword_list` w jednym napisie."""
+    return " ".join(hotword_list(*vocabularies)) or None
 
 
 __all__ = [
@@ -469,6 +476,7 @@ __all__ = [
     "TranscriptionCancelled",
     "TranscriptionError",
     "build_hotwords",
+    "hotword_list",
     "compose_prompt",
     "transcribe",
     "transcription_error",

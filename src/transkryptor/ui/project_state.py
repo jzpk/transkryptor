@@ -75,6 +75,7 @@ class ProjectStateMapper:
                 vocabulary=vocabulary,
                 questionnaire=views.asr.questionnaire(),
                 question_marks=views.asr.question_marks(),
+                excluded_vocabulary=views.asr.excluded_vocabulary(),
             ),
             ignored_warnings=tuple(notes.ignored_warnings.entries()),
             anchors=tuple(notes.sync.entries()),
@@ -102,6 +103,7 @@ class ProjectStateMapper:
         views.asr.set_questionnaire(
             state.asr_context.questionnaire, state.asr_context.question_marks
         )
+        views.asr.set_excluded_vocabulary(state.asr_context.excluded_vocabulary)
         return date_valid
 
     def restore_annotations(self, state: ProjectState) -> None:
@@ -126,6 +128,7 @@ class ProjectStateMapper:
         views.asr.restore_result(None)
         views.asr.set_asr_context("", ())
         views.asr.set_questionnaire(())
+        views.asr.set_excluded_vocabulary(())
         views.editor.blockSignals(True)
         views.editor.clear()
         views.editor.blockSignals(False)

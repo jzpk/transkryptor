@@ -62,6 +62,7 @@ def to_dict(state: ProjectState, project_path: Path | None = None) -> dict[str, 
                 "text": state.asr.text,
                 "language": state.asr.language,
                 "model": state.asr.model,
+                "hotwords": state.asr.hotwords,
                 "segments": [_segment_dict(s) for s in state.asr.segments],
             }
         ),
@@ -88,6 +89,7 @@ def to_dict(state: ProjectState, project_path: Path | None = None) -> dict[str, 
             "prompt": state.asr_context.prompt,
             "vocabulary": list(state.asr_context.vocabulary),
             "questionnaire": list(state.asr_context.questionnaire),
+            "excluded_vocabulary": list(state.asr_context.excluded_vocabulary),
             "question_marks": [
                 {"question": m.question, "paragraph": m.paragraph}
                 for m in state.asr_context.question_marks

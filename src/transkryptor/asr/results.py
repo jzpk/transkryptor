@@ -58,6 +58,8 @@ class TranscriptionResult:
     device_note: str | None = None
     # Przyczyna braku podziału na mówców, gdy diaryzacja zawiodła.
     diarization_note: str | None = None
+    # Słownik (hotwords), który dostał model (None - bez słownika, #122).
+    hotwords: str | None = None
 
     @property
     def diarized(self) -> bool:

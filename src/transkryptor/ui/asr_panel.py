@@ -222,6 +222,13 @@ class AsrPanel(QWidget):
     def set_asr_context(self, prompt: str, vocabulary: tuple[str, ...]) -> None:
         self.transcription.context.set_values(prompt, vocabulary)
 
+    def excluded_vocabulary(self) -> tuple[str, ...]:
+        """Hasła wykluczone z listy automatycznej (zapisywane w projekcie)."""
+        return self.transcription.context.auto.excluded()
+
+    def set_excluded_vocabulary(self, words: tuple[str, ...]) -> None:
+        self.transcription.context.auto.set_excluded(words)
+
     def questionnaire(self) -> tuple[str, ...]:
         """Pytania kwestionariusza wywiadu (zapisywane w projekcie)."""
         return self.transcription.questionnaire_box.questions()

@@ -180,7 +180,7 @@ class TestDecodingOptions:
     def test_prompt_and_hotwords_reach_backend(self, tmp_path) -> None:
         """ACC-38: kontekst i słownik trafiają do backendu."""
         calls: list = []
-        transcribe(
+        result = transcribe(
             make_audio(tmp_path),
             make_model_dir(tmp_path),
             backend_factory=lambda path, device: RecordingBackend(device, calls),
@@ -191,6 +191,8 @@ class TestDecodingOptions:
         [(_, kwargs)] = calls
         assert kwargs["initial_prompt"] == "Wywiad w Ocieszynie."
         assert kwargs["hotwords"] == "Ocieszyn Oborniki"
+        # Wynik pamięta słownik, który dostał model (zapis w szkicu, #122).
+        assert result.hotwords == "Ocieszyn Oborniki"
         assert kwargs["language"] == "pl"
 
     def test_word_timestamps_give_words(self, tmp_path) -> None:

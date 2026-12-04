@@ -90,6 +90,7 @@ def _parse_asr(value: Any) -> AsrDraft | None:
         text=_str(asr["text"]),
         language=_str(asr.get("language", "pl")),
         model=_optional_str(asr.get("model")),
+        hotwords=_optional_str(asr.get("hotwords")),
         segments=tuple(
             AsrSegment(
                 start_s=_float(s["start_s"]),
@@ -250,8 +251,8 @@ def _parse_baseline(value: Any) -> Version | None:
 
 
 def _parse_context(context: dict[str, Any]) -> AsrContext:
-    """Kontekst nagrania; kwestionariusz i wskazania pytań są opcjonalne -
-    projekty sprzed zgłoszeń #47 i #72 ich nie mają."""
+    """Kontekst nagrania; kwestionariusz, wskazania pytań i wykluczenia są
+    opcjonalne - projekty sprzed zgłoszeń #47, #72 i #122 ich nie mają."""
     marks = map(_dict, _list(context.get("question_marks", [])))
     return AsrContext(
         prompt=_str(context.get("prompt", "")),
@@ -260,6 +261,9 @@ def _parse_context(context: dict[str, Any]) -> AsrContext:
         question_marks=tuple(
             QuestionMark(_int(mark.get("question")), _str(mark.get("paragraph", "")))
             for mark in marks
+        ),
+        excluded_vocabulary=tuple(
+            map(_str, _list(context.get("excluded_vocabulary", [])))
         ),
     )
 

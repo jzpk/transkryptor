@@ -30,6 +30,7 @@ def draft_from_result(result: TranscriptionResult, model: str | None) -> AsrDraf
             for s in result.segments
         ),
         model=model,
+        hotwords=result.hotwords,
     )
 
 
@@ -54,6 +55,7 @@ def result_from_draft(draft: AsrDraft | None) -> TranscriptionResult | None:
             )
             for s in draft.segments
         ),
+        hotwords=draft.hotwords,
     )
 
 

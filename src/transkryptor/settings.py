@@ -275,6 +275,9 @@ class AsrSettings:
     models_root: str = ""
     device: str = "auto"
     vocabulary: str = ""
+    # Słownik automatyczny: formy poprawionych projektów serii i nazwy
+    # z kwestionariusza dopełniają słownik ręczny (zgłoszenie #122).
+    auto_vocabulary: bool = True
     # Transkrypcja fragmentami: mniej pamięci RAM przy długich nagraniach.
     chunked: bool = False
     # Słowa z czasami i pewnością (faza 11): podkreślenie niepewnych słów
@@ -411,6 +414,7 @@ _FIELDS: tuple[SettingField, ...] = (
     SettingField("asr", "models_root", str),
     SettingField("asr", "device", str, choices=DEVICES),
     SettingField("asr", "vocabulary", str),
+    SettingField("asr", "auto_vocabulary", bool),
     SettingField("asr", "chunked", bool),
     SettingField("asr", "word_timestamps", bool),
     SettingField("asr", "diarize", bool),

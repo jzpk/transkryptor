@@ -35,7 +35,6 @@ from PySide6.QtWidgets import (
 from transkryptor.asr.engine import (
     DIARIZED_ASR_SHARE,
     DecodingOptions,
-    build_hotwords,
     compose_prompt,
 )
 from transkryptor.asr.models import DIARIZATION_MODEL
@@ -139,9 +138,10 @@ class TranscriptionSection(QObject):
         self.segments_list.seek_requested.connect(self.seek_requested)
 
     def _build_context_widgets(self) -> None:
-        self.context = ContextBox(self)
-        self.context.changed.connect(self.context_changed)
         self.questionnaire_box = QuestionnaireBox()
+        self.context = ContextBox(self.questionnaire_box.questions, self)
+        self.context.changed.connect(self.context_changed)
+        self.questionnaire_box.changed.connect(self.context.auto.refresh)
         self.questionnaire_box.changed.connect(self.context_changed)
         # Rozmówcy i liczba mówców - widoczne zawsze (zgł. #56); zmiana
         # liczby trafia do ustawień (jak wybór modelu).
@@ -224,7 +224,7 @@ class TranscriptionSection(QObject):
         self.qa_layout_check.blockSignals(True)
         self.qa_layout_check.setChecked(settings.qa_layout)
         self.qa_layout_check.blockSignals(False)
-        self.context.set_global_vocabulary(settings.vocabulary_words)
+        self.context.apply_settings(settings)
         self.update_speakers()
 
     def update_speakers(self) -> None:
@@ -264,7 +264,7 @@ class TranscriptionSection(QObject):
 
         Podział na mówców - gdy włączony w ustawieniach i model jest pobrany.
         """
-        prompt, vocabulary = self.context.values()
+        prompt, _vocabulary = self.context.values()
         diarization = self._models.manager.with_model(DIARIZATION_MODEL)
         # Układ „pytanie - odpowiedź” zastępuje podział według głosu.
         settings = self._settings
@@ -274,7 +274,7 @@ class TranscriptionSection(QObject):
         return DecodingOptions(
             device=settings.device,
             initial_prompt=compose_prompt(prompt, verbatim=settings.verbatim),
-            hotwords=build_hotwords(self.context.global_vocabulary, vocabulary),
+            hotwords=self.context.hotwords(),
             chunked=settings.chunked,
             word_timestamps=settings.word_timestamps,
             diarize=diarize,
@@ -291,6 +291,9 @@ class TranscriptionSection(QObject):
         mogą przewijać nowego pliku (ACC-20).
         """
         self._audio_available = available
+        self.context.auto.set_recording(
+            self._audio_path_provider() if available else None
+        )
         self.segments_list.clear()
         self.update_availability()
 

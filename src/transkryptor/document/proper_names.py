@@ -33,6 +33,10 @@ class ProperNames:
             self._cache[word] = self._check(word)
         return self._cache[word]
 
+    def is_known(self, word: str) -> bool:
+        """Czy słownik zna formę (interpretacja inna niż ``ign``, #122)."""
+        return any(not tag.startswith("ign") for _, tag, _ in self._analyse(word))
+
     def _check(self, word: str) -> bool:
         known = [
             (lemma, names)

@@ -203,6 +203,9 @@ TUTORIALS: tuple[Tutorial, ...] = (
             _step("speakers", "asr_speakers_box", "asr_panel"),
             _step("qa", "asr_qa_layout_check", "asr_panel"),
             _step("questionnaire", "asr_questionnaire_button", "asr_panel"),
+            _step(
+                "auto_vocabulary", "asr_auto_vocabulary", "asr_more_toggle", "asr_panel"
+            ),
             _step("segments", "asr_segments_list", "asr_segments_toggle", "asr_panel"),
             _step(
                 "review",

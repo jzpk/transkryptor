@@ -72,6 +72,9 @@ class AsrDraft:
     segments: tuple[AsrSegment, ...] = ()
     # Klucz modelu, którym obliczono szkic (None w projektach sprzed 0.4).
     model: str | None = None
+    # Słownik (hotwords), który dostał model - do analizy jakości szkicu
+    # (zgłoszenie #122; None - bez słownika albo projekt sprzed 0.13).
+    hotwords: str | None = None
 
 
 @dataclass(frozen=True)
@@ -79,13 +82,16 @@ class AsrContext:
     """Kontekst nagrania i słownik projektu przekazywane do ASR (REQ-21).
 
     ``questionnaire`` - pytania kwestionariusza wywiadu (zgłoszenie #47),
-    ``question_marks`` - akapity pytań wskazane ręcznie (zgłoszenie #72).
+    ``question_marks`` - akapity pytań wskazane ręcznie (zgłoszenie #72),
+    ``excluded_vocabulary`` - hasła wykluczone z listy automatycznej (#122).
     """
 
     prompt: str = ""
     vocabulary: tuple[str, ...] = ()
     questionnaire: tuple[str, ...] = ()
     question_marks: tuple[QuestionMark, ...] = ()
+    # Hasła wykluczone z automatycznego słownika serii (zgłoszenie #122).
+    excluded_vocabulary: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

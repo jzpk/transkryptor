@@ -71,6 +71,8 @@ class AsrPage(FormPage):
             tr("settings.asr.vocabulary.placeholder")
         )
         self.vocabulary_edit.setTabChangesFocus(True)
+        self.auto_vocabulary_check = QCheckBox(tr("settings.asr.auto_vocabulary"))
+        self.auto_vocabulary_check.setObjectName("settings_auto_vocabulary_check")
         self.expand_abbreviations_check = QCheckBox(
             tr("settings.asr.expand_abbreviations")
         )
@@ -88,6 +90,8 @@ class AsrPage(FormPage):
         self.form.addRow(tr("settings.asr.word_threshold"), self.word_threshold_spin)
         self.form.addRow(tr("settings.asr.vocabulary"), self.vocabulary_edit)
         self.form.addRow(hint_label(tr("settings.asr.vocabulary.hint")))
+        self.form.addRow(self.auto_vocabulary_check)
+        self.form.addRow(hint_label(tr("settings.asr.auto_vocabulary.hint")))
         self.form.addRow(section_label(tr("settings.asr.draft_style")))
         self.form.addRow(self.verbatim_check)
         self.form.addRow(hint_label(tr("settings.asr.verbatim.hint")))
@@ -108,6 +112,7 @@ class AsrPage(FormPage):
         self.word_threshold_spin.setValue(asr.word_threshold_pct)
         self.word_threshold_spin.setEnabled(asr.show_uncertain_words)
         self.vocabulary_edit.setPlainText(asr.vocabulary)
+        self.auto_vocabulary_check.setChecked(asr.auto_vocabulary)
         self.expand_abbreviations_check.setChecked(asr.expand_abbreviations)
         self.lowercase_plain_check.setChecked(asr.lowercase_plain)
         self.verbatim_check.setChecked(asr.verbatim)
@@ -123,6 +128,7 @@ class AsrPage(FormPage):
                 vocabulary="\n".join(
                     split_vocabulary(self.vocabulary_edit.toPlainText())
                 ),
+                auto_vocabulary=self.auto_vocabulary_check.isChecked(),
                 chunked=self.chunked_check.isChecked(),
                 word_timestamps=self.word_timestamps_check.isChecked(),
                 diarize=self.diarization_box.value(),
