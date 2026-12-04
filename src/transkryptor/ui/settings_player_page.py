@@ -12,6 +12,7 @@ from transkryptor.settings import (
     AUTO_REWIND_RANGE_MS,
     SEGMENT_PREROLL_RANGE_MS,
     SKIP_RANGE_MS,
+    TYPING_RESUME_RANGE_MS,
     Settings,
 )
 from transkryptor.ui.settings_pages import FormPage, select_data
@@ -32,7 +33,8 @@ def to_ms(spin: QDoubleSpinBox) -> int:
 
 
 class PlayerPage(FormPage):
-    """Przewijanie, auto-cofanie, odsłuch segmentów, śledzenie i spektrogram."""
+    """Przewijanie, auto-cofanie, pauza przy pisaniu, odsłuch segmentów,
+    śledzenie i spektrogram."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -40,6 +42,11 @@ class PlayerPage(FormPage):
         self.auto_rewind_check = QCheckBox(tr("settings.player.auto_rewind"))
         self.auto_rewind_spin = seconds_spin(AUTO_REWIND_RANGE_MS)
         self.auto_rewind_check.toggled.connect(self.auto_rewind_spin.setEnabled)
+        self.typing_pause_check = QCheckBox(tr("settings.player.typing_pause"))
+        self.typing_pause_check.setToolTip(tr("settings.player.typing_pause.tooltip"))
+        self.typing_resume_spin = seconds_spin(TYPING_RESUME_RANGE_MS)
+        self.typing_resume_spin.setSingleStep(0.1)
+        self.typing_pause_check.toggled.connect(self.typing_resume_spin.setEnabled)
         self.preroll_spin = seconds_spin(SEGMENT_PREROLL_RANGE_MS)
         self.follow_playback_check = QCheckBox(tr("settings.player.follow"))
         self.follow_playback_check.setToolTip(tr("settings.player.follow.tooltip"))
@@ -48,6 +55,8 @@ class PlayerPage(FormPage):
         self.form.addRow(
             tr("settings.player.auto_rewind_length"), self.auto_rewind_spin
         )
+        self.form.addRow(self.typing_pause_check)
+        self.form.addRow(tr("settings.player.typing_resume"), self.typing_resume_spin)
         self.form.addRow(tr("settings.player.preroll"), self.preroll_spin)
         self.form.addRow(self.follow_playback_check)
         self.spectrogram_range_combo = QComboBox()
@@ -74,6 +83,9 @@ class PlayerPage(FormPage):
         self.auto_rewind_check.setChecked(player.auto_rewind_enabled)
         self.auto_rewind_spin.setValue(player.auto_rewind_ms / 1000)
         self.auto_rewind_spin.setEnabled(player.auto_rewind_enabled)
+        self.typing_pause_check.setChecked(player.pause_while_typing)
+        self.typing_resume_spin.setValue(player.typing_resume_ms / 1000)
+        self.typing_resume_spin.setEnabled(player.pause_while_typing)
         self.preroll_spin.setValue(player.segment_preroll_ms / 1000)
         self.follow_playback_check.setChecked(player.follow_playback)
         select_data(self.spectrogram_range_combo, player.spectrogram_max_hz)
@@ -88,6 +100,8 @@ class PlayerPage(FormPage):
                 skip_ms=to_ms(self.skip_spin),
                 auto_rewind_enabled=self.auto_rewind_check.isChecked(),
                 auto_rewind_ms=to_ms(self.auto_rewind_spin),
+                pause_while_typing=self.typing_pause_check.isChecked(),
+                typing_resume_ms=to_ms(self.typing_resume_spin),
                 segment_preroll_ms=to_ms(self.preroll_spin),
                 follow_playback=self.follow_playback_check.isChecked(),
                 spectrogram_max_hz=int(self.spectrogram_range_combo.currentData()),

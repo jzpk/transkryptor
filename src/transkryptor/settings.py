@@ -57,6 +57,9 @@ class PlayerSettings:
     skip_ms: int = 3000
     auto_rewind_enabled: bool = True
     auto_rewind_ms: int = 1500
+    # Pauza przy pisaniu w edytorze i wznowienie po chwili bez pisania (#124).
+    pause_while_typing: bool = False
+    typing_resume_ms: int = 1000
     segment_preroll_ms: int = 500
     # Podczas odtwarzania edytor przewija się do aktywnego segmentu.
     follow_playback: bool = True
@@ -338,6 +341,7 @@ class Settings:
 
 SKIP_RANGE_MS = (500, 30_000)
 AUTO_REWIND_RANGE_MS = (0, 10_000)
+TYPING_RESUME_RANGE_MS = (300, 5_000)
 SEGMENT_PREROLL_RANGE_MS = (0, 5_000)
 VOLUME_RANGE_PCT = (0, 100)
 FONT_SIZE_RANGE_PT = (6, 48)  # 0 = domyślny, poza zakresem
@@ -356,6 +360,8 @@ _FIELDS: tuple[SettingField, ...] = (
     SettingField("player", "skip_ms", int, *SKIP_RANGE_MS),
     SettingField("player", "auto_rewind_enabled", bool),
     SettingField("player", "auto_rewind_ms", int, *AUTO_REWIND_RANGE_MS),
+    SettingField("player", "pause_while_typing", bool),
+    SettingField("player", "typing_resume_ms", int, *TYPING_RESUME_RANGE_MS),
     SettingField("player", "segment_preroll_ms", int, *SEGMENT_PREROLL_RANGE_MS),
     SettingField("player", "follow_playback", bool),
     SettingField("player", "waveform_visible", bool),

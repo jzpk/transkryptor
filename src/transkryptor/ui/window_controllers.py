@@ -4,8 +4,8 @@
   przegląd szkicu, fala, komentarze, weryfikacja i czas pracy;
 - ``DocumentControllers`` - eksport, porównanie, korpus, wyszukiwanie,
   podświetlenia, mówcy, notacja, gotowość do eksportu i uczenie reguł;
-- ``CommandControllers`` - polecenia odtwarzacza, powiększenie, wstawki,
-  szkic ASR i ponowne sprawdzenie.
+- ``CommandControllers`` - polecenia odtwarzacza, pauza przy pisaniu,
+  powiększenie, wstawki, szkic ASR i ponowne sprawdzenie.
 
 Grupy dostają okno i czytają z niego już utworzone części, a zależności
 tworzone później wiążą przez ``lambda``.
@@ -38,6 +38,7 @@ from transkryptor.ui.shortcuts import INSERT_TIMESTAMP, PLAY_FROM_CURSOR
 from transkryptor.ui.snippets import SnippetController
 from transkryptor.ui.speaker_controller import SpeakerController
 from transkryptor.ui.sync_controller import SyncController
+from transkryptor.ui.typing_pause import TypingPause
 from transkryptor.ui.verification import VerificationController
 from transkryptor.ui.waveform import WaveformController
 from transkryptor.ui.work_time import WorkTimeTracker
@@ -204,7 +205,8 @@ class DocumentControllers:
 
 
 class CommandControllers:
-    """Polecenia odtwarzacza, powiększenie, wstawki, szkic ASR i ponowne sprawdzenie."""
+    """Polecenia odtwarzacza, pauza przy pisaniu, powiększenie, wstawki,
+    szkic ASR i ponowne sprawdzenie."""
 
     def __init__(self, window: MainWindow) -> None:
         store = window.settings_store
@@ -216,6 +218,15 @@ class CommandControllers:
                 PLAY_FROM_CURSOR: window.sync.play_from_cursor,
                 INSERT_TIMESTAMP: window.sync.insert_timestamp,
             },
+        )
+        self.typing_pause: TypingPause = TypingPause(
+            window.editor,
+            window.player,
+            window.player_bar.toggle_play,
+            lambda: store.current.player,
+        )
+        window.player.playback_state_changed.connect(
+            self.typing_pause.on_playback_changed
         )
         self.zoom: ZoomController = ZoomController(
             window, (window.editor, window.compare_view), store, window.show_status
