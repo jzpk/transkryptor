@@ -6,6 +6,58 @@ workflow „Wydanie” złoży je w sekcję z numerem wersji i datą, a jej tre�
 trafi do sekcji „Nowości w tej wersji” not wydania. Brak fragmentów blokuje
 wydanie.
 
+## 0.13.0 - 2026-12-04
+
+- **Model Whisper large-v3-turbo:** nowy model do wyboru w panelu Szkic
+  ASR i w oknie szkiców serii. To przyspieszony wariant large-v3: na CPU
+  tworzy szkic około dwa razy szybciej niż medium, przy podobnym zużyciu
+  pamięci i jakości, a powtórzenia i fatyczne „nie?” zapisuje częściej.
+  Pobiera się raz (ok. 1,6 GB) i jest sprawdzany sumami kontrolnymi.
+  Domyślnym modelem zostaje medium.
+
+- **Słownik ASR z serii i kwestionariusza:** szkic dostaje sam formy
+  gwarowe i nazwy własne poprawione w co najmniej dwóch innych nagraniach
+  serii (sprawdzonych co najmniej w 80%, tylko z wypowiedzi informatora)
+  oraz nazwy własne z kwestionariusza. Hasła wpisane ręcznie mają
+  pierwszeństwo w limicie znaków. Panel ASR pokazuje listę w Więcej
+  opcjach pod słownikiem projektu: hasło można przenieść do słownika
+  projektu albo wykluczyć. Funkcję wyłączysz w ustawieniach ASR. Szkic
+  zapisuje w projekcie, jakie hasła dostał model.
+
+- **Pauza przy pisaniu:** po włączeniu opcji w ustawieniach Odtwarzacza
+  nagranie zatrzymuje się, gdy zaczynasz pisać w edytorze, i rusza dalej
+  po chwili bez pisania (czas ustawisz, domyślnie 1 s), z auto-cofaniem,
+  jeśli jest włączone. Ręczne uruchomienie lub przewinięcie nagrania
+  w tym czasie anuluje wznowienie.
+
+- **Pseudonimy nazw własnych w eksporcie anonimizowanym:** przed
+  eksportem z anonimizacją okno „Nazwy własne do anonimizacji” proponuje
+  imiona, nazwiska i nazwy miejsc z tekstu (Morfeusz 2) oraz słowa
+  z osobowych pól metryczki. Zaznaczone nazwy trafiają do pliku jako
+  spójne pseudonimy, np. [OSOBA1], [MIEJSCE1] - wszystkie formy tej samej
+  nazwy mają ten sam pseudonim, a czasy, mówcy i indeks górny zostają na
+  miejscu. Nazwę można dopisać ręcznie i zmienić jej rodzaj. Wybór jest
+  zapisywany w projekcie i używany też w eksporcie serii i TEI
+  z anonimizacją.
+  Rodzaj nazwy program ustala z kontekstu: „pan Nowak” albo nazwisko obok
+  imienia to osoba, „w Krakowie” - miejsce, a nazwisko spoza słownika
+  („-ski”, „-wicz”, „-owa”) też trafia do osób i jest domyślnie
+  zaznaczone.
+
+- **Praca na wspólnym folderze:** otwarty projekt dostaje obok plik
+  blokady (`.transkr.lock`). Druga osoba albo drugie okno programu widzi
+  przy otwarciu, kto ma projekt otwarty, na którym komputerze i od kiedy.
+  Blokada po awarii albo dłuższym uśpieniu komputera nie przeszkadza.
+  Gdy plik projektu zmienił się na dysku od otwarcia (inna osoba,
+  synchronizacja), zapis pyta, czy zapisać kopię obok, czy nadpisać.
+  Kopie konfliktowe z Nextcloud, ownCloud, Dropbox i Syncthing program
+  wykrywa przy otwarciu i proponuje porównanie z najnowszą. Pliki
+  blokady wyłączysz w ustawieniach, na zakładce Projekt.
+  Projekt otwarty przez kogoś innego możesz otworzyć tylko do odczytu:
+  tytuł okna i pasek stanu pokazują ten tryb, a zapis trafia do kopii
+  obok. Gdy ta osoba zamknie projekt, program proponuje wczytanie
+  najnowszej wersji; „Edytuj mimo to” wyłącza tryb od razu.
+
 ## 0.12.4 - 2026-12-02
 
 - **Komunikaty błędów bez angielskich wstawek:** nieudany odczyt nagrania,
