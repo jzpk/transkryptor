@@ -105,6 +105,10 @@ def to_dict(state: ProjectState, project_path: Path | None = None) -> dict[str, 
         "work": _work_dict(state.work),
         "profile": state.profile,
         "draft_baseline": _baseline_dict(state.draft_baseline),
+        "pseudonyms": [
+            {"forms": list(e.forms), "category": e.category, "enabled": e.enabled}
+            for e in state.pseudonyms
+        ],
     }
 
 

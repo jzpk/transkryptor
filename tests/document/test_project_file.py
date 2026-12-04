@@ -31,6 +31,7 @@ from transkryptor.document.project import (
     resolve_audio,
     save_project,
 )
+from transkryptor.document.pseudonyms import OTHER, PERSON, NameEntry
 from transkryptor.document.questionnaire import QuestionMark
 from transkryptor.errors import ProjectError
 from transkryptor.fileio import file_sha256, write_atomic
@@ -240,6 +241,23 @@ class TestSchema:
         data = json.loads(dumps(state))
         assert "speaker" not in data["asr"]["segments"][2]
         assert loads(dumps(state)).asr == state.asr
+
+    def test_pseudonyms_round_trip(self) -> None:
+        state = ProjectState(
+            text="Nowak",
+            pseudonyms=(
+                NameEntry(("Nowak", "Nowaka"), PERSON),
+                NameEntry(("Maniewo",), OTHER, enabled=False),
+            ),
+        )
+        assert loads(dumps(state)).pseudonyms == state.pseudonyms
+
+    def test_pseudonyms_are_optional_and_unknown_kind_is_other(self) -> None:
+        data = json.loads(dumps(ProjectState(text="a")))
+        del data["pseudonyms"]
+        assert loads(json.dumps(data)).pseudonyms == ()
+        data["pseudonyms"] = [{"forms": ["X", ""], "category": "kot"}]
+        assert loads(json.dumps(data)).pseudonyms == (NameEntry(("X",), OTHER),)
 
     def test_anchors_round_trip(self) -> None:
         state = ProjectState(

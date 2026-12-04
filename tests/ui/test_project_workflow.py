@@ -28,6 +28,7 @@ from transkryptor.ui.asr_review_section import APPLIED_MARK, PENDING_MARK
 from transkryptor.ui.autosave import ORPHAN_MAX_AGE, RecoveryDialog
 from transkryptor.ui.highlights import REVIEW_LAYER
 from transkryptor.ui.main_window import MainWindow
+from transkryptor.ui.pseudonyms_dialog import PseudonymsDialog
 from transkryptor.ui.review import DRAFT_REPLACE
 from transkryptor.ui.settings_dialog import SettingsDialog
 
@@ -595,7 +596,7 @@ class TestMetadataForm:
         assert len(window.metadata_form.edits) == len(DEFAULT_FIELDS) + 1
 
     def test_anonymized_export_from_toolbar(
-        self, window, tmp_path, monkeypatch
+        self, window, tmp_path, monkeypatch, no_blocking_dialogs
     ) -> None:
         window.editor.setPlainText("tekst")
         window.metadata_form.set_value("signature", "AdK_1954")
@@ -604,9 +605,10 @@ class TestMetadataForm:
         window.metadata_form.set_value("notes", "tel. 600123456")
         target = tmp_path / "anonim.docx"
         save_dialog(monkeypatch, target)
-        calls = answer_questions(monkeypatch, {"Eksport anonimizowany": Button.Yes})
         window.export_anonymized_action.trigger()
-        assert [title for title, _buttons in calls] == ["Eksport anonimizowany"]
+        assert [c[1] for c in no_blocking_dialogs if c[0] == "pseudonyms"] == [
+            "Nazwy własne do anonimizacji"
+        ]
         read = DocxDocument(str(target))
         assert [row.cells[0].text for row in read.tables[0].rows] == ["Sygnatura"]
         text = "\n".join(p.text for p in read.paragraphs)
@@ -616,27 +618,50 @@ class TestMetadataForm:
         assert window.session.has_unsaved_work
 
     def test_anonymized_export_warns_about_text_and_kept_fields(
-        self, window, tmp_path, monkeypatch, no_blocking_dialogs
+        self, window, tmp_path, monkeypatch
     ) -> None:
-        """#96: anonimizacja nie zmienia tekstu; pola nieosobowe są wymienione."""
-        window.editor.setPlainText("I: Maria Kowalska")
+        """#96, #125: okno nazw własnych z ostrzeżeniem o polach, które zostaną."""
+        window.editor.setPlainText("I: Rozmawiałam z Marią Kowalską wczoraj.")
         window.metadata_form.set_value("place", "Ocieszyn")
         window.metadata_form.set_value("informant", "KA")
         target = tmp_path / "anonim.docx"
         save_dialog(monkeypatch, target)
-        window.export_anonymized_action.trigger()  # domyślna odpowiedź: nie
+        shown = []
+
+        def cancel(dialog):
+            shown.append(dialog)
+            return int(PseudonymsDialog.DialogCode.Rejected)
+
+        monkeypatch.setattr(PseudonymsDialog, "exec", cancel)
+        window.export_anonymized_action.trigger()
         assert not target.exists()
-        ((kind, title, text),) = [c for c in no_blocking_dialogs if c[0] == "question"]
-        assert title == "Eksport anonimizowany"
-        assert "Treść transkrypcji trafi do pliku bez zmian" in text
+        (dialog,) = shown
+        text = dialog.warning_label.text()
+        assert "nazwy własne zatwierdzone" in text
         assert "Miejscowość" in text and "Informator" not in text
+        names = {form for entry in dialog.entries() for form in entry.forms}
+        assert {"Marią", "Kowalską"} <= names
+        assert window.pseudonyms.entries() == ()  # anulowano - nic nie zapisano
+
+    def test_anonymized_export_replaces_approved_names(
+        self, window, tmp_path, monkeypatch
+    ) -> None:
+        window.editor.setPlainText("I: Był u nas Zenon Kowalczyk. Kowalczyk orał.")
+        window.document.mark_saved()
+        target = tmp_path / "anonim.docx"
+        save_dialog(monkeypatch, target)
+        window.export_anonymized_action.trigger()
+        text = "\n".join(p.text for p in DocxDocument(str(target)).paragraphs)
+        assert "Kowalczyk" not in text and "Zenon" not in text
+        assert "[OSOBA" in text or "[NAZWA" in text
+        assert window.pseudonyms.entries()  # wybór zapamiętany w projekcie
+        assert window.document.is_unsaved
 
     def test_full_export_after_anonymized_clears_warning(
         self, window, tmp_path, monkeypatch
     ) -> None:
         window.editor.setPlainText("tekst")
         save_dialog(monkeypatch, tmp_path / "anonim.docx")
-        answer_questions(monkeypatch, {"Eksport anonimizowany": Button.Yes})
         window.export_anonymized_action.trigger()
         assert (tmp_path / "anonim.docx").exists()
         assert window.document.is_dirty

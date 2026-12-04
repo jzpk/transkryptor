@@ -24,7 +24,7 @@ from pathlib import Path
 from transkryptor import __version__
 from transkryptor.corpus.catalog import write_file
 from transkryptor.corpus.projects import CorpusProject
-from transkryptor.document.anchors import time_span
+from transkryptor.document.anchors import Anchor, time_span
 from transkryptor.document.metadata import (
     DEFAULT_FIELDS,
     DISTRICT,
@@ -33,6 +33,7 @@ from transkryptor.document.metadata import (
     MetadataField,
 )
 from transkryptor.document.model import Document
+from transkryptor.document.pseudonyms import pseudonymize
 from transkryptor.export.model import ExportDocument, build_export_document
 from transkryptor.i18n import tr
 
@@ -116,9 +117,11 @@ def export_document(
         speakers=list(state.speakers),
         paragraph_speakers=dict(state.paragraph_speakers),
     )
-    return build_export_document(
-        document, fields, anonymize=anonymize, anchors=state.anchors
-    )
+    anchors: tuple[Anchor, ...] = state.anchors
+    if anonymize:
+        # Pseudonimy nazw własnych zatwierdzone w projekcie (#125).
+        document, anchors = pseudonymize(document, anchors, state.pseudonyms)
+    return build_export_document(document, fields, anonymize=anonymize, anchors=anchors)
 
 
 def _project_tei(

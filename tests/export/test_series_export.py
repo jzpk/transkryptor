@@ -11,6 +11,7 @@ from transkryptor.corpus.series import series_recordings
 from transkryptor.document.anchors import Anchor
 from transkryptor.document.comments import Comment
 from transkryptor.document.project import ProjectState, save_project
+from transkryptor.document.pseudonyms import PERSON, NameEntry
 from transkryptor.export.model import ExportDocument
 from transkryptor.export.options import ExportReport
 from transkryptor.export.registry import exporter_by_key, run_export
@@ -113,6 +114,26 @@ def test_timed_format_needs_time_marks(tmp_path: Path) -> None:
     results = _export_all(folder, tmp_path / "out", SeriesExportRequest(srt))
     assert isinstance(results[0], Skipped) and results[0].reason == SKIP_NO_TIMES
     assert isinstance(results[1], Exported) and results[1].file_name == "a2.srt"
+
+
+def test_anonymized_export_uses_project_pseudonyms(tmp_path: Path) -> None:
+    folder = tmp_path / "seria"
+    folder.mkdir()
+    (folder / "n1.mp3").write_bytes(recording_bytes())
+    state = ProjectState(
+        text="Był u nas Nowak, a Nowaka znam.",
+        pseudonyms=(NameEntry(("Nowak", "Nowaka"), PERSON),),
+    )
+    save_project(state, folder / "n1.transkr")
+    (anonymized,) = _export_all(
+        folder, tmp_path / "anon", SeriesExportRequest(TXT, anonymize=True)
+    )
+    assert isinstance(anonymized, Exported)
+    text = (tmp_path / "anon" / anonymized.file_name).read_text(encoding="utf-8")
+    assert "Był u nas [OSOBA1], a [OSOBA1] znam." in text
+    (full,) = _export_all(folder, tmp_path / "full", SeriesExportRequest(TXT))
+    assert isinstance(full, Exported)
+    assert "Nowaka" in (tmp_path / "full" / full.file_name).read_text(encoding="utf-8")
 
 
 def test_write_zip_is_flat(tmp_path: Path) -> None:

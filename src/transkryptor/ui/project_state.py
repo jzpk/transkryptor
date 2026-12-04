@@ -16,6 +16,7 @@ from transkryptor.document.model import Document
 from transkryptor.document.project import AsrContext, AudioRef, ProjectState
 from transkryptor.ui.comments_controller import CommentsController
 from transkryptor.ui.notation_controller import IgnoredWarnings
+from transkryptor.ui.pseudonyms_controller import PseudonymsController
 from transkryptor.ui.review import ReviewController
 from transkryptor.ui.session_views import SessionViews
 from transkryptor.ui.sync_controller import SyncController
@@ -26,7 +27,8 @@ from transkryptor.ui.work_time import WorkTimeTracker
 @dataclass(frozen=True)
 class ProjectAnnotations:
     """Dane projektu poza tekstem: przegląd reguł, zignorowane ostrzeżenia,
-    kotwice czasowe, komentarze, sprawdzone zakresy nagrania i czas pracy."""
+    kotwice czasowe, komentarze, sprawdzone zakresy nagrania, czas pracy
+    i nazwy własne do eksportu anonimizowanego."""
 
     review: ReviewController
     ignored_warnings: IgnoredWarnings
@@ -34,6 +36,7 @@ class ProjectAnnotations:
     comments: CommentsController
     verification: VerificationController
     work: WorkTimeTracker
+    pseudonyms: PseudonymsController
 
 
 class ProjectStateMapper:
@@ -86,6 +89,7 @@ class ProjectStateMapper:
             work=notes.work.entries(),
             profile=self._active_profile(),
             draft_baseline=notes.review.baseline,
+            pseudonyms=notes.pseudonyms.entries(),
         )
 
     def restore_content(self, state: ProjectState) -> bool:
@@ -96,6 +100,7 @@ class ProjectStateMapper:
         )
         notes.ignored_warnings.restore(state.ignored_warnings)
         notes.comments.restore(state.comments)
+        notes.pseudonyms.restore(state.pseudonyms)
         date_valid = views.metadata.restore(state.author, state.date, state.metadata)
         views.asr.set_asr_context(
             state.asr_context.prompt, state.asr_context.vocabulary
@@ -135,6 +140,7 @@ class ProjectStateMapper:
         notes.sync.clear()
         notes.review.restore_baseline(None)
         notes.comments.clear()
+        notes.pseudonyms.clear()
         notes.verification.clear()
         notes.work.clear()
         views.metadata.clear()

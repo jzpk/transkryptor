@@ -4,6 +4,7 @@ import csv
 import io
 import xml.etree.ElementTree as ET
 import zipfile
+from dataclasses import replace
 
 import pytest
 
@@ -15,10 +16,17 @@ from transkryptor.corpus.catalog import (
     save_table,
 )
 from transkryptor.corpus.forms import form_index, similar_forms
-from transkryptor.corpus.projects import scan_folder
-from transkryptor.corpus.tei import TEI_NS, XML_ID, save_tei, tei_bytes
+from transkryptor.corpus.projects import CorpusProject, scan_folder
+from transkryptor.corpus.tei import (
+    TEI_NS,
+    XML_ID,
+    export_document,
+    save_tei,
+    tei_bytes,
+)
 from transkryptor.corpus.xlsx import column_name
 from transkryptor.document.metadata import DEFAULT_FIELDS
+from transkryptor.document.pseudonyms import OTHER, NameEntry
 from transkryptor.errors import ExportError
 
 NS = {"t": TEI_NS}
@@ -153,3 +161,14 @@ class TestTei:
         raw = path.read_text(encoding="utf-8")
         assert "INF-7" not in raw
         ET.fromstring(raw.encode("utf-8"))
+
+    def test_anonymized_tei_uses_project_pseudonyms(self, projects) -> None:
+        project = projects[0]
+        word = next(w for w in project.state.text.split() if w.isalpha())
+        named = CorpusProject(
+            project.path,
+            replace(project.state, pseudonyms=(NameEntry((word,), OTHER),)),
+        )
+        assert word not in export_document(named, anonymize=True).text.split()
+        assert "[NAZWA1]" in export_document(named, anonymize=True).text
+        assert word in export_document(named).text

@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from transkryptor.document.anchors import Anchor
 from transkryptor.document.comments import Comment
 from transkryptor.document.diff import Version
+from transkryptor.document.pseudonyms import NameEntry
 from transkryptor.document.questionnaire import QuestionMark
 from transkryptor.document.speakers import DEFAULT_SPEAKERS, Speaker
 from transkryptor.document.words import count_words
@@ -161,6 +162,9 @@ class ProjectState:
     # „Wnioski z poprawek szkicu” (zgłoszenie #74; None - brak, np. projekt
     # sprzed 0.11).
     draft_baseline: Version | None = None
+    # Nazwy własne ocenione do eksportu anonimizowanego (zgłoszenie #125;
+    # pusta krotka - brak, np. projekt sprzed 0.13).
+    pseudonyms: tuple[NameEntry, ...] = ()
 
     @property
     def word_count(self) -> int:

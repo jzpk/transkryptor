@@ -31,6 +31,7 @@ from transkryptor.document.parts_of_speech import (
     PartOfSpeechTagger,
     paper_color,
 )
+from transkryptor.document.pseudonyms import NameEntry, pseudonymize
 from transkryptor.errors import AppError
 from transkryptor.export.model import (
     ExportDocument,
@@ -65,6 +66,9 @@ class ExportSources:
     okna), ``pos_tagger`` - analizator części mowy albo None, gdy
     niedostępny. ``ask_path`` - okno wyboru pliku (w oknie programu
     ``SaveLocation.ask``: wspólny folder zapisu z projektem).
+    ``pseudonyms`` - okno nazw własnych przed eksportem anonimizowanym
+    (tekst, wartości osobowe, pola metryczki, które zostaną) zwracające
+    zatwierdzone nazwy albo None (anulowano); bez niego - samo ostrzeżenie.
     """
 
     fields: Callable[[], tuple[MetadataField, ...]]
@@ -75,6 +79,10 @@ class ExportSources:
     pos_selected: Callable[[], tuple[PartOfSpeech, ...]] = tuple
     pos_tagger: Callable[[], PartOfSpeechTagger | None] = lambda: None
     ask_path: Callable[[QWidget, str, str, str, str], Path | None] = ask_save_path
+    pseudonyms: (
+        Callable[[str, Sequence[str], Sequence[str]], tuple[NameEntry, ...] | None]
+        | None
+    ) = None
 
 
 def confirm_anonymized_export(parent: QWidget, kept: Sequence[str] = ()) -> bool:
@@ -214,8 +222,12 @@ class ExportController(QObject):
         if not self._confirm():
             return False
         document = self._document()
-        if anonymize and not self._confirm_anonymized(document):
-            return False
+        names: tuple[NameEntry, ...] = ()
+        if anonymize:
+            reviewed = self._review_anonymized(document)
+            if reviewed is None:
+                return False
+            names = reviewed
         path = self._sources.ask_path(
             self._parent,
             title,
@@ -234,14 +246,7 @@ class ExportController(QObject):
         options = self.file_options(options)
         try:
             export_document = self.highlight(
-                build_export_document(
-                    document,
-                    self._sources.fields(),
-                    anonymize,
-                    self._sources.anchors() if exporter.timed else (),
-                    self._sources.audio_path(),
-                    self._sources.comments() if exporter.key == DOCX else (),
-                ),
+                self._export_document(document, exporter, anonymize, names),
                 exporter,
                 options.parts_of_speech,
             )
@@ -271,15 +276,45 @@ class ExportController(QObject):
             format=exporter.short_name,
         )
 
-    def _confirm_anonymized(self, document: Document) -> bool:
-        """Ostrzeżenie przed eksportem anonimizowanym z polami, które zostaną."""
+    def _export_document(
+        self,
+        document: Document,
+        exporter: Exporter,
+        anonymize: bool,
+        names: tuple[NameEntry, ...],
+    ) -> ExportDocument:
+        """Model wyjścia; przy anonimizacji z pseudonimami nazw ``names``."""
+        anchors = self._sources.anchors() if exporter.timed else ()
+        if anonymize:
+            document, anchors = pseudonymize(document, anchors, names)
+        return build_export_document(
+            document,
+            self._sources.fields(),
+            anonymize,
+            anchors,
+            self._sources.audio_path(),
+            self._sources.comments() if exporter.key == DOCX else (),
+        )
+
+    def _review_anonymized(self, document: Document) -> tuple[NameEntry, ...] | None:
+        """Nazwy własne do zamiany przed eksportem anonimizowanym (#125).
+
+        Okno pokazuje też pola metryczki, które zostaną w pliku; None -
+        użytkownik anulował eksport.
+        """
+        fields = self._sources.fields()
         kept = [
             field.display_label
-            for field, _value in export_items(
-                document.metadata, self._sources.fields(), anonymize=True
-            )
+            for field, _value in export_items(document.metadata, fields, anonymize=True)
         ]
-        return confirm_anonymized_export(self._parent, kept)
+        if self._sources.pseudonyms is None:
+            return () if confirm_anonymized_export(self._parent, kept) else None
+        personal = [
+            document.metadata.get(field.key, "") for field in fields if field.personal
+        ]
+        return self._sources.pseudonyms(
+            document.text, [*personal, document.author], kept
+        )
 
     def highlight(
         self,

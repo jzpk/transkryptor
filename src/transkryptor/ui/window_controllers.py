@@ -1,7 +1,8 @@
 """Kontrolery okna głównego złożone w grupy (``MainWindow`` je tylko układa).
 
 - ``EditingControllers`` - praca na tekście i nagraniu: kotwice czasowe,
-  przegląd szkicu, fala, komentarze, weryfikacja i czas pracy;
+  przegląd szkicu, fala, komentarze, weryfikacja, czas pracy i nazwy
+  własne do anonimizacji;
 - ``DocumentControllers`` - eksport, porównanie, korpus, wyszukiwanie,
   podświetlenia, mówcy, notacja, gotowość do eksportu i uczenie reguł;
 - ``CommandControllers`` - polecenia odtwarzacza, pauza przy pisaniu,
@@ -30,6 +31,7 @@ from transkryptor.ui.notation_controller import IgnoredWarnings, NotationControl
 from transkryptor.ui.phrase_highlights import PhraseHighlighter, bind_search_bar
 from transkryptor.ui.player_controller import PlayerController
 from transkryptor.ui.pos_highlights import PosHighlighter
+from transkryptor.ui.pseudonyms_controller import PseudonymsController
 from transkryptor.ui.readiness_dialog import ReadinessController
 from transkryptor.ui.recheck_controller import RecheckController
 from transkryptor.ui.review import ReviewController
@@ -98,6 +100,7 @@ class EditingControllers:
             window.show_status,
             window,
         )
+        self.pseudonyms: PseudonymsController = PseudonymsController(window)
         # Czas pracy liczony przy aktywności w oknie (zapisywany w projekcie).
         self.work_time: WorkTimeTracker = WorkTimeTracker(
             window.player, lambda: covered_ms(window.document.text, self.sync.entries())
@@ -195,6 +198,7 @@ class DocumentControllers:
                 pos_selected=lambda: self.parts_of_speech.selected,
                 pos_tagger=lambda: self.parts_of_speech.tagger(),
                 ask_path=window.session.save_location.ask,
+                pseudonyms=window.pseudonyms.review,
             ),
             # Późne wiązanie: pasek stanu powstaje przy układaniu okna.
             lambda: window.update_title(),

@@ -85,6 +85,16 @@ def no_blocking_dialogs(monkeypatch):
         return int(ReadinessDialog.DialogCode.Accepted)
 
     monkeypatch.setattr(ReadinessDialog, "exec", fake_readiness)
+
+    from transkryptor.ui.pseudonyms_dialog import PseudonymsDialog
+
+    def fake_pseudonyms(dialog):
+        # Nazwy własne przed eksportem anonimizowanym (#125): „Eksportuj”
+        # z domyślnym wyborem propozycji, jak raport gotowości.
+        calls.append(("pseudonyms", dialog.windowTitle(), dialog.warning_label.text()))
+        return int(PseudonymsDialog.DialogCode.Accepted)
+
+    monkeypatch.setattr(PseudonymsDialog, "exec", fake_pseudonyms)
     return calls
 
 

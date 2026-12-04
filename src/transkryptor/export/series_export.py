@@ -34,6 +34,7 @@ from transkryptor.document.project import (
     load_project,
     resolve_audio,
 )
+from transkryptor.document.pseudonyms import pseudonymize
 from transkryptor.errors import AppError
 from transkryptor.export.model import ExportDocument, build_export_document
 from transkryptor.export.options import ExportReport
@@ -158,6 +159,8 @@ def project_document(
         speakers=list(state.speakers),
         paragraph_speakers=dict(state.paragraph_speakers),
     )
+    if request.anonymize:
+        document, anchors = pseudonymize(document, anchors, state.pseudonyms)
     audio = resolve_audio(state.audio, project) if state.audio is not None else None
     return build_export_document(
         document,

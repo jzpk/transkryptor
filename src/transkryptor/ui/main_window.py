@@ -150,6 +150,7 @@ class MainWindow(QMainWindow):
         self.comments = editing.comments
         self.verification = editing.verification
         self.work_time = editing.work_time
+        self.pseudonyms = editing.pseudonyms
 
     def _build_session(self) -> None:
         """Sesja: dokument, projekt i nagranie; zdarzenia sesji dla okna."""
@@ -171,6 +172,7 @@ class MainWindow(QMainWindow):
                 comments=self.comments,
                 verification=self.verification,
                 work=self.work_time,
+                pseudonyms=self.pseudonyms,
             ),
             self.settings_store,
         )
@@ -296,6 +298,7 @@ class MainWindow(QMainWindow):
         self.asr_panel.speakers_edit_requested.connect(self.speakers.edit_speakers)
         self.sync.anchors_changed.connect(self.waveform.refresh_markers)
         self.verification.edited.connect(self.session.project_data_changed)
+        self.pseudonyms.changed.connect(self.session.project_data_changed)
         self.verification.ranges_changed.connect(
             lambda: self.waveform.set_verified(self.verification.ranges)
         )

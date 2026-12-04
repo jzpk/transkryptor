@@ -22,6 +22,7 @@ from transkryptor.document.project.model import (
     ProjectState,
     ReviewEntry,
 )
+from transkryptor.document.pseudonyms import CATEGORIES, OTHER, NameEntry
 from transkryptor.document.questionnaire import QuestionMark
 from transkryptor.document.speakers import Speaker, check_speakers, paragraph_count
 from transkryptor.document.verification import normalized as verified_ranges
@@ -68,7 +69,25 @@ def parse_state(data: dict[str, Any]) -> ProjectState:
         work=_parse_work(_dict(data.get("work", {}))),
         profile=_str(data.get("profile", "")),
         draft_baseline=_parse_baseline(data.get("draft_baseline")),
+        pseudonyms=_parse_pseudonyms(data.get("pseudonyms", [])),
     )
+
+
+def _parse_pseudonyms(value: Any) -> tuple[NameEntry, ...]:
+    """Nazwy do pseudonimizacji (#125); nieznany rodzaj → inna nazwa."""
+    entries = []
+    for item in map(_dict, _list(value)):
+        forms = tuple(form for form in map(_str, _list(item["forms"])) if form)
+        category = _str(item.get("category", OTHER))
+        if forms:
+            entries.append(
+                NameEntry(
+                    forms,
+                    category if category in CATEGORIES else OTHER,
+                    _bool(item.get("enabled", True)),
+                )
+            )
+    return tuple(entries)
 
 
 def _parse_audio(value: Any) -> AudioRef | None:
