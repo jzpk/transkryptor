@@ -5,6 +5,7 @@ silnik faster-whisper (CTranslate2, MIT) z modelem Whisper medium w konwersji
 CT2 z repozytorium ``Systran/faster-whisper-medium`` (model: MIT, kod: MIT).
 Faza 09 dodała do wyboru warianty ``small`` i ``large-v3`` z oficjalnych
 konwersji Systran (MIT); domyślnym modelem pozostaje ``medium``.
+Zgłoszenie #121 dodało ``large-v3-turbo`` (konwersja CT2, MIT).
 
 Pobierana jest przypięta rewizja repozytorium i tylko pliki z listy
 ``AsrModelInfo.files``, każdy weryfikowany sumą SHA-256 (SEC-02): zmiana
@@ -189,6 +190,60 @@ WHISPER_LARGE_V3 = AsrModelInfo(
     ),
 )
 
+# large-v3 z dekoderem zmniejszonym z 32 do 4 warstw (konwersja CT2
+# openai/whisper-large-v3-turbo, MIT). Repozytorium mobiuslabsgmbh/... (alias
+# faster-whisper) przekierowuje na dropbox-dash/... - używamy nowej nazwy.
+# Rewizja, rozmiary i sumy odczytane z repozytorium (2026-12-03; commit
+# z 2025-11-05). Minimum RAM i opis z pomiaru w zgłoszeniu #121 (wywiad
+# gwarowy, 51 min, CPU int8): czas 0,5 x medium i 0,3 x large-v3, szczyt RAM
+# jak medium (3,9 GB; fragmentami 1,8 GB), WER/CER na poziomie medium
+# i large-v3, „nie?” i powtórzenia zapisywane jak w large-v3.
+_WHISPER_LARGE_V3_TURBO_FILES = (
+    ModelFile(
+        "config.json",
+        2_263,
+        "b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e",
+    ),
+    ModelFile(
+        "model.bin",
+        1_617_884_929,
+        "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da",
+    ),
+    ModelFile(
+        "preprocessor_config.json",
+        340,
+        "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711",
+    ),
+    ModelFile(
+        "tokenizer.json",
+        2_710_337,
+        "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd",
+    ),
+    ModelFile(
+        "vocabulary.json",
+        1_068_114,
+        "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1",
+    ),
+)
+
+WHISPER_LARGE_V3_TURBO = AsrModelInfo(
+    key="large-v3-turbo",
+    display_name="Whisper large-v3-turbo (faster-whisper, CTranslate2)",
+    hf_repo_id="dropbox-dash/faster-whisper-large-v3-turbo",
+    hf_revision="0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+    files=_WHISPER_LARGE_V3_TURBO_FILES,
+    approx_size_bytes=sum(file.size for file in _WHISPER_LARGE_V3_TURBO_FILES),
+    license_id="MIT",
+    source_url="https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo",
+    min_ram_bytes=4_000_000_000,
+    description=(
+        "Przyspieszony wariant large-v3 ze zmniejszonym dekoderem: około dwa "
+        "razy szybszy od medium na CPU przy podobnej pamięci i jakości "
+        "szkicu, a powtórzenia i fatyczne „nie?” zapisuje częściej, jak "
+        "large-v3. Zalecany przy długich nagraniach i szkicach całej serii."
+    ),
+)
+
 DEFAULT_MODEL = WHISPER_MEDIUM
 
 # Model podziału na mówców (diaryzacja, sherpa-onnx): model głosu mówcy
@@ -224,7 +279,12 @@ DIARIZATION_MODEL = AsrModelInfo(
 )
 
 # Modele do wyboru w kolejności od najmniejszego (lista w panelu ASR).
-MODELS: tuple[AsrModelInfo, ...] = (WHISPER_SMALL, WHISPER_MEDIUM, WHISPER_LARGE_V3)
+MODELS: tuple[AsrModelInfo, ...] = (
+    WHISPER_SMALL,
+    WHISPER_MEDIUM,
+    WHISPER_LARGE_V3_TURBO,
+    WHISPER_LARGE_V3,
+)
 
 
 def model_by_key(key: str) -> AsrModelInfo:

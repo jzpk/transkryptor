@@ -677,7 +677,7 @@ class TestModelChoice:
             panel.models.model_combo.itemData(i)
             for i in range(panel.models.model_combo.count())
         ]
-        assert keys == ["small", "medium", "large-v3"]
+        assert keys == ["small", "medium", "large-v3-turbo", "large-v3"]
         assert panel.models.model_combo.currentData() == "medium"
         assert all(
             "niepobrany" in panel.models.model_combo.itemText(i)

@@ -24,20 +24,30 @@ def test_model_files_cover_runtime(model: models.AsrModelInfo) -> None:
     assert {"model.bin", "tokenizer.json", "config.json"} <= names
     assert names & {"vocabulary.txt", "vocabulary.json"}
     assert model.license_id == "MIT"
-    assert model.hf_repo_id.startswith("Systran/faster-whisper-")
+    assert model.hf_repo_id.split("/")[1].startswith("faster-whisper-")
     assert model.source_url.endswith(model.hf_repo_id)
     assert model.min_ram_bytes > 0
 
 
 def test_registry_keys_are_unique_and_include_default() -> None:
     keys = [model.key for model in models.MODELS]
-    assert keys == ["small", "medium", "large-v3"]
+    assert keys == ["small", "medium", "large-v3-turbo", "large-v3"]
     assert models.DEFAULT_MODEL in models.MODELS
+
+
+def test_turbo_model_is_pinned_to_new_repository_name() -> None:
+    """Alias faster-whisper wskazuje przekierowanie - przypinamy nową nazwę."""
+    model = models.WHISPER_LARGE_V3_TURBO
+    assert model.hf_repo_id == "dropbox-dash/faster-whisper-large-v3-turbo"
+    assert len(model.hf_revision) == 40
+    assert "preprocessor_config.json" in {file.name for file in model.files}
+    assert all(len(file.sha256) == 64 for file in model.files)
 
 
 def test_model_by_key_falls_back_to_default() -> None:
     assert models.model_by_key("large-v3") is models.WHISPER_LARGE_V3
     assert models.model_by_key("small") is models.WHISPER_SMALL
+    assert models.model_by_key("large-v3-turbo") is models.WHISPER_LARGE_V3_TURBO
     assert models.model_by_key("nieznany") is models.DEFAULT_MODEL
 
 
