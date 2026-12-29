@@ -45,7 +45,9 @@ def team_settings() -> Settings:
         snippets=SnippetSettings(spec='[{"text": "a^1", "shortcut": "Ctrl+Alt+1"}]'),
         editor=EditorSettings(autocomplete=True, font_size_pt=14),
         notation=NotationSettings(ellipsis_style="ascii"),
-        export=ExportSettings(template_path="/zespol/szablon.docx"),
+        export=ExportSettings(
+            template_path="/zespol/szablon.docx", template_questions=True
+        ),
         metadata=MetadataSettings(fields_spec=encode_fields(fields)),
         asr=AsrSettings(
             expand_abbreviations=False,

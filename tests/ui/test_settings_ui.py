@@ -348,6 +348,7 @@ class TestExportTab:
         settings = Settings(
             export=ExportSettings(
                 template_path=str(template),
+                template_questions=True,
                 superscript_mode="caret",
                 untimed_mode="skip",
                 last_format="eaf",
@@ -357,6 +358,9 @@ class TestExportTab:
         qtbot.addWidget(dialog)
         assert dialog.settings().export == settings.export
         assert "2" in dialog.export_page.template_status.text()
+        assert dialog.export_page.questions_check.isEnabled()
+        dialog.export_page.template_edit.clear()
+        assert not dialog.export_page.questions_check.isEnabled()
         assert "{{badacz}}" in dialog.export_page.placeholders_hint.text()
 
     def test_broken_template_warns_on_choice(self, qtbot, tmp_path) -> None:
