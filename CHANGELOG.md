@@ -6,6 +6,20 @@ workflow „Wydanie” złoży je w sekcję z numerem wersji i datą, a jej tre�
 trafi do sekcji „Nowości w tej wersji” not wydania. Brak fragmentów blokuje
 wydanie.
 
+## 0.13.1 - 2026-12-29
+
+- **Eksport DOCX z odpowiedziami pod pytaniami kwestionariusza:** gdy
+  szablonem DOCX jest kwestionariusz, cała rozmowa trafiała za nim, na
+  koniec pliku. W **Ustawieniach…** na zakładce **Eksport** można teraz
+  zaznaczyć **Szablon jest kwestionariuszem: wstaw odpowiedzi pod
+  pytaniami**. Program odnajduje pytania z szablonu w rozmowie, układa je
+  w kolejności zadania i wstawia pod nimi odpowiedzi. Pytanie zadane innymi
+  słowami jest dopisane za pytaniem szablonu w nawiasie kwadratowym, np.
+  „Rok urodzenia [A w którym roku się pani urodziła?]”. Pytania niezadane
+  zostają bez odpowiedzi, a nagłówek działu powtarza się, gdy rozmowa do
+  niego wraca. Ustawienie zapisuje się w profilu notacji. Samouczek
+  **Projekt i eksport** opisuje nową funkcję.
+
 ## 0.13.0 - 2026-12-04
 
 - **Model Whisper large-v3-turbo:** nowy model do wyboru w panelu Szkic
