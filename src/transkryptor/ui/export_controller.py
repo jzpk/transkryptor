@@ -208,6 +208,7 @@ class ExportController(QObject):
         return replace(
             options,
             template_path=self._settings().template_path,
+            template_questions=self._settings().template_questions,
             font_family=self._sources.font_family(),
         )
 

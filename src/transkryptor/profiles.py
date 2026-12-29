@@ -98,6 +98,7 @@ class NotationProfile:
     autocomplete: bool = False
     ellipsis_style: str = DEFAULT_ELLIPSIS_STYLE.value
     template_path: str = ""
+    template_questions: bool = False
     metadata_fields_spec: str = ""
     draft: DraftNotation = DraftNotation()
 
@@ -115,6 +116,7 @@ def capture(name: str, settings: Settings, rules_toml: str) -> NotationProfile:
         autocomplete=settings.editor.autocomplete,
         ellipsis_style=settings.notation.ellipsis_style,
         template_path=settings.export.template_path,
+        template_questions=settings.export.template_questions,
         metadata_fields_spec=settings.metadata.fields_spec,
         draft=DraftNotation.from_settings(settings.asr),
     )
@@ -132,7 +134,11 @@ def apply_profile(profile: NotationProfile, settings: Settings) -> Settings:
         snippets=replace(settings.snippets, spec=profile.snippets_spec),
         editor=replace(settings.editor, autocomplete=profile.autocomplete),
         notation=replace(settings.notation, ellipsis_style=profile.ellipsis_style),
-        export=replace(settings.export, template_path=profile.template_path),
+        export=replace(
+            settings.export,
+            template_path=profile.template_path,
+            template_questions=profile.template_questions,
+        ),
         metadata=replace(settings.metadata, fields_spec=profile.metadata_fields_spec),
         asr=profile.draft.applied_to(settings.asr),
         profiles=replace(settings.profiles, active=profile.name),
@@ -182,6 +188,7 @@ def dumps_profile(profile: NotationProfile) -> str:
         "autocomplete": profile.autocomplete,
         "ellipsis_style": profile.ellipsis_style,
         "docx_template": profile.template_path,
+        "docx_template_questions": profile.template_questions,
         "metadata_fields": (
             json.loads(profile.metadata_fields_spec)
             if profile.metadata_fields_spec
@@ -237,6 +244,9 @@ def _parse(data: dict[str, Any]) -> NotationProfile:
     autocomplete = data.get("autocomplete", False)
     if not isinstance(autocomplete, bool):
         raise ValueError("autocomplete")
+    template_questions = data.get("docx_template_questions", False)
+    if not isinstance(template_questions, bool):
+        raise ValueError("docx template questions")
     return NotationProfile(
         name=name,
         rules_toml=_text(data.get("rules", "")),
@@ -245,6 +255,7 @@ def _parse(data: dict[str, Any]) -> NotationProfile:
         autocomplete=autocomplete,
         ellipsis_style=ellipsis,
         template_path=_text(data.get("docx_template", "")),
+        template_questions=template_questions,
         metadata_fields_spec=fields_spec,
         draft=_parse_draft(data.get("asr_draft", {})),
     )

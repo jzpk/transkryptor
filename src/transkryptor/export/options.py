@@ -22,11 +22,13 @@ class ExportOptions:
     """Opcje zapisu; formaty biorą tylko te, które ich dotyczą.
 
     ``parts_of_speech`` - części mowy podświetlane w pliku (zgłoszenie #54).
+    ``template_questions`` - odpowiedzi pod pytaniami szablonu DOCX (#134).
     """
 
     superscript: str = UNICODE
     untimed: str = UNTIMED_INTERPOLATE
     template_path: str = ""
+    template_questions: bool = False
     font_family: str = ""
     parts_of_speech: tuple[PartOfSpeech, ...] = ()
 

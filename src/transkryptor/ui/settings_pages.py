@@ -246,6 +246,9 @@ class ExportPage(FormPage):
         self.template_status.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
+        self.questions_check = QCheckBox(tr("settings.export.template_questions"))
+        self.questions_check.setObjectName("export_template_questions_check")
+        self.questions_hint = hint_label(tr("settings.export.template_questions.hint"))
         self.placeholders_hint = QLabel()
         self.placeholders_hint.setWordWrap(True)
         self.placeholders_hint.setTextInteractionFlags(
@@ -260,12 +263,15 @@ class ExportPage(FormPage):
             self.untimed_mode_combo.addItem(tr(f"export.untimed.{mode}"), mode)
         self.form.addRow(tr("settings.export.template"), template_row)
         self.form.addRow(self.template_status)
+        self.form.addRow(self.questions_check)
+        self.form.addRow(self.questions_hint)
         self.form.addRow(self.placeholders_hint)
         self.form.addRow(tr("export_dialog.superscript"), self.superscript_mode_combo)
         self.form.addRow(tr("export_dialog.untimed"), self.untimed_mode_combo)
 
     def load(self, settings: Settings) -> None:
         self.template_edit.setText(settings.export.template_path)
+        self.questions_check.setChecked(settings.export.template_questions)
         select_data(self.superscript_mode_combo, settings.export.superscript_mode)
         select_data(self.untimed_mode_combo, settings.export.untimed_mode)
         self.check_template()
@@ -277,6 +283,7 @@ class ExportPage(FormPage):
             export=replace(
                 settings.export,
                 template_path=self.template_edit.text().strip(),
+                template_questions=self.questions_check.isChecked(),
                 superscript_mode=str(self.superscript_mode_combo.currentData()),
                 untimed_mode=str(self.untimed_mode_combo.currentData()),
             ),
@@ -304,6 +311,7 @@ class ExportPage(FormPage):
             )
         )
         path = self.template_edit.text().strip()
+        self.questions_check.setEnabled(bool(path))
         if not path:
             self.template_status.setText(tr("settings.export.template.builtin_hint"))
             set_props(self.template_status, role="muted", tone="")

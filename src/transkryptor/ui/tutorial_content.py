@@ -262,6 +262,7 @@ TUTORIALS: tuple[Tutorial, ...] = (
                 "toolbar_export",
                 shortcuts=(("export", project_id("export")),),
             ),
+            _step("template_questions", "toolbar_settings", MORE),
             _step("status", "export_status_label"),
         ),
     ),

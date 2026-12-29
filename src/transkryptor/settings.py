@@ -259,10 +259,12 @@ class ExportSettings:
 
     ``template_path`` pusty = szablon wbudowany. ``last_format`` to klucz
     formatu z ``export/registry.py`` ostatnio wybrany w oknie eksportu.
+    ``template_questions`` - odpowiedzi pod pytaniami szablonu (zgł. #134).
     ``readiness_check`` - raport „Gotowość do oddania” przed eksportem.
     """
 
     template_path: str = ""
+    template_questions: bool = False
     superscript_mode: str = UNICODE
     untimed_mode: str = UNTIMED_INTERPOLATE
     last_format: str = "docx"
@@ -412,6 +414,7 @@ _FIELDS: tuple[SettingField, ...] = (
         validate=lambda raw: decode_fields(raw) is not None,
     ),
     SettingField("export", "template_path", str),
+    SettingField("export", "template_questions", bool),
     SettingField("export", "superscript_mode", str, choices=SUPERSCRIPT_MODES),
     SettingField("export", "untimed_mode", str, choices=UNTIMED_MODES),
     SettingField("export", "last_format", str),
